@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Generator & Debugger Ekstensi</title>
+    <!-- Muat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Muat JSZip untuk membuat file ZIP di sisi klien -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Menggunakan font Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        .drag-active {
+            border-color: #3b82f6; /* Blue-500 */
+            background-color: #eff6ff; /* Blue-50 */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+        
+        /* Gaya untuk area output kode */
+        .code-container {
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <div class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-8 space-y-8">
+        <header class="text-center">
+            <h1 class="text-3xl font-extrabold text-gray-800">AI Code Generator & Debugger Ekstensi 🚀</h1>
+            <p class="mt-2 text-gray-500">Buat, modifikasi, perbaiki, dan kumpulkan kode ekstensi browser.</p>
+        </header>
+
+        <!-- 1. Area Drag and Drop (Konteks File) -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-bold text-gray-800">1. Unggah File Ekstensi (Opsional)</h2>
+            <div id="dropZone" 
+                 class="border-4 border-dashed border-gray-300 rounded-lg p-8 text-center transition duration-300 ease-in-out cursor-pointer hover:border-blue-400">
+                <p class="text-gray-500 font-semibold text-lg">
+                    Seret dan Lepaskan File Ekstensi Anda di Sini (Lewati untuk Buat Baru)
+                </p>
+                <p class="text-sm text-gray-400 mt-2">
+                    (Jika diunggah, akan masuk ke Mode Edit/Perbaikan)
+                </p>
+                <input type="file" id="fileInput" multiple class="hidden" accept=".json,.js,.css,.html,.txt">
+            </div>
+        </div>
+
+        <!-- Informasi File -->
+        <div id="fileInfo" class="hidden bg-gray-100 p-4 rounded-lg shadow-inner space-y-3">
+            <p class="text-gray-700 font-bold border-b pb-2">File yang Diunggah (Konteks Awal):</p>
+            <ul id="fileListDisplay" class="text-sm text-gray-600 space-y-1 max-h-40 overflow-y-auto pl-5 list-disc">
+                <!-- Daftar file akan masuk di sini -->
+            </ul>
+            <p id="totalSizeDisplay" class="text-xs font-medium text-gray-500 pt-2 border-t border-gray-200"></p>
+        </div>
+        
+        <hr class="border-gray-300">
+
+        <!-- 2. Perintah Awal & Generate -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-bold text-gray-800">2. Perintah Awal: Buat Baru atau Modifikasi</h2>
+            <p class="text-gray-500">Masukkan perintah pertama Anda.</p>
+            
+            <textarea id="editCommand" rows="3" placeholder="Contoh Mode Buat Baru: 'Buatkan ekstensi penghitung kata dengan pop-up sederhana.'" 
+                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+
+            <button id="generateButton" 
+                    class="w-full px-6 py-3 bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50 disabled:bg-gray-400 disabled:transform-none">
+                Generate & Tampilkan Kode
+            </button>
+        </div>
+        
+        <!-- 3. Area Hasil Generasi Kode & Download -->
+        <div id="generationSection" class="space-y-4 hidden">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">3. Hasil Generasi Kode 📝</h2>
+            
+            <div id="generationOutput" class="min-h-32 bg-white rounded-lg space-y-4">
+                <p class="p-4 text-gray-500">Hasil kode akan muncul di sini.</p>
+            </div>
+            
+            <!-- Indikator Loading untuk Generasi -->
+            <div id="generationLoadingIndicator" class="hidden text-center">
+                <div class="animate-spin inline-block w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full" role="status"></div>
+                <p class="mt-2 text-green-600 font-medium">Menganalisis perintah dan menghasilkan kode baru...</p>
+            </div>
+        </div>
+        
+        <!-- 4. Area Perintah Perbaikan Lanjutan -->
+        <div id="refinementSection" class="space-y-4 hidden mt-8 pt-4 border-t-2 border-dashed border-gray-300">
+            <h2 class="text-2xl font-bold text-gray-800">4. Perbaikan & Penambahan Lanjutan (Debugging)</h2>
+            <p class="text-gray-500">Gunakan kolom ini untuk memperbaiki error atau menambahkan fitur. **Contoh: "Tombol dark mode tidak berfungsi. Perbaiki logika JS di `popup.js`."**</p>
+            <textarea id="refineCommand" rows="2" placeholder="Masukkan perintah perbaikan Anda di sini..." 
+                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500"></textarea>
+
+            <button id="refineButton" 
+                    class="w-full px-6 py-3 bg-purple-600 text-white font-bold rounded-lg shadow-lg hover:bg-purple-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-purple-500 focus:ring-opacity-50">
+                Perbaiki & Generate Ulang Kode
+            </button>
+        </div>
+        
+        <!-- Tombol Download Final -->
+        <div id="downloadSection" class="hidden mt-6">
+            <hr class="border-gray-300 mb-6">
+            <button id="downloadZipButton" 
+                    class="w-full px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-xl hover:bg-blue-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">
+                📥 Download Ekstensi Lengkap (.zip)
+            </button>
+        </div>
+        
+        <!-- Pesan Modal Kustom (Pengganti alert) -->
+        <div id="customModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full space-y-4">
+                <h3 id="modalTitle" class="text-xl font-bold text-red-600">Kesalahan</h3>
+                <p id="modalMessage" class="text-gray-700">Terjadi kesalahan.</p>
+                <div class="flex justify-end">
+                    <button onclick="document.getElementById('customModal').classList.add('hidden')" 
+                            class="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Global variables for Firebase setup (required in this environment)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- Variabel DOM ---
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileListDisplay = document.getElementById('fileListDisplay');
+        const totalSizeDisplay = document.getElementById('totalSizeDisplay');
+        const editCommand = document.getElementById('editCommand');
+        const generateButton = document.getElementById('generateButton');
+        const generationOutput = document.getElementById('generationOutput');
+        const generationLoadingIndicator = document.getElementById('generationLoadingIndicator');
+        const generationSection = document.getElementById('generationSection');
+        const downloadZipButton = document.getElementById('downloadZipButton');
+        const downloadSection = document.getElementById('downloadSection');
+        const refineCommand = document.getElementById('refineCommand');
+        const refineButton = document.getElementById('refineButton');
+        const refinementSection = document.getElementById('refinementSection');
+        const customModal = document.getElementById('customModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+
+        // State
+        let uploadedFiles = {}; // Menyimpan konten file yang di-drop/upload (hanya sekali)
+        let currentProjectFiles = {}; // **SELURUH** struktur proyek saat ini (awal + semua modifikasi)
+        let generatedFiles = []; // Menyimpan array JSON dari file yang dimodifikasi/dibuat pada iterasi terakhir
+        const MAX_TOTAL_SIZE_KB = 100; // Batasan total ukuran file yang bisa diproses
+
+        // --- Fungsi Utilitas UI ---
+        
+        function showModal(title, message, isError = true) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            modalTitle.classList.remove('text-red-600', 'text-green-600');
+            modalTitle.classList.add(isError ? 'text-red-600' : 'text-green-600');
+            customModal.classList.remove('hidden');
+        }
+
+        /** Menyalin teks ke clipboard. */
+        function copyToClipboard(text, buttonElement) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed'; 
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    const originalText = buttonElement.textContent;
+                    buttonElement.textContent = 'Tersalin!';
+                    buttonElement.classList.add('bg-blue-700');
+                    setTimeout(() => {
+                        buttonElement.textContent = originalText;
+                        buttonElement.classList.remove('bg-blue-700');
+                    }, 1500);
+                } else {
+                    throw new Error('Gagal menyalin');
+                }
+            } catch (err) {
+                console.error('Gagal menyalin teks: ', err);
+                showModal('Kesalahan Salin', 'Gagal menyalin kode. Coba salin secara manual.', true);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        /** Mereset semua state aplikasi dan UI */
+        function resetState() {
+            uploadedFiles = {};
+            currentProjectFiles = {};
+            generatedFiles = [];
+            fileListDisplay.innerHTML = '';
+            totalSizeDisplay.textContent = '';
+            fileInput.value = ''; 
+            fileInfo.classList.add('hidden');
+            refinementSection.classList.add('hidden');
+            downloadSection.classList.add('hidden');
+            generationOutput.innerHTML = '<p class="p-4 text-gray-500">Hasil kode akan muncul di sini setelah Anda menjalankan perintah Generate.</p>';
+            generationLoadingIndicator.classList.add('hidden');
+            generationSection.classList.add('hidden');
+            refineCommand.value = '';
+        }
+        
+        /** Update tampilan daftar file dan total ukuran */
+        function updateFileInfo(files) {
+            fileListDisplay.innerHTML = '';
+            let totalSize = 0;
+            const fileNames = Object.keys(files);
+            const isEditMode = fileNames.length > 0;
+            
+            if (isEditMode) {
+                fileInfo.classList.remove('hidden');
+                fileInfo.querySelector('p').textContent = 'File yang Diunggah (Konteks Awal):';
+            } else {
+                fileInfo.classList.add('hidden');
+            }
+
+            fileNames.forEach(name => {
+                const li = document.createElement('li');
+                const content = files[name];
+                const size = new TextEncoder().encode(content).length; 
+                totalSize += size;
+                li.textContent = `${name} (${(size / 1024).toFixed(2)} KB)`;
+                fileListDisplay.appendChild(li);
+            });
+
+            totalSizeDisplay.textContent = `Total ${fileNames.length} file | Total Ukuran: ${(totalSize / 1024).toFixed(2)} KB (Maks. ${MAX_TOTAL_SIZE_KB} KB)`;
+        }
+
+        // --- FUNGSI UTAMA PENANGANAN FILE UPLOAD ---
+        function readFile(file) {
+            return new Promise((resolve, reject) => {
+                if (!file.type.startsWith('text/') && !file.type.endsWith('json') && !file.name.match(/\.(json|js|css|html|txt)$/i)) {
+                     reject(new Error(`Tipe file tidak didukung: ${file.name}`));
+                     return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = (e) => reject(new Error(`Gagal membaca file: ${file.name}`));
+                reader.readAsText(file);
+            });
+        }
+
+        async function handleFiles(fileList) {
+            if (fileList.length === 0) {
+                 uploadedFiles = {};
+                 currentProjectFiles = {};
+                 updateFileInfo(uploadedFiles);
+                 return;
+            }
+            
+            uploadedFiles = {}; 
+            let totalSize = 0;
+            let filesToProcess = Array.from(fileList);
+            
+            filesToProcess = filesToProcess.filter(file => {
+                const size = file.size;
+                totalSize += size;
+                if (totalSize > MAX_TOTAL_SIZE_KB * 1024) {
+                    showModal('Batas Ukuran Terlampaui', `Total ukuran file melebihi batas ${MAX_TOTAL_SIZE_KB} KB.`, true);
+                    return false; 
+                }
+                return true;
+            });
+            
+            if (filesToProcess.length === 0 && fileList.length > 0) {
+                uploadedFiles = {}; 
+                currentProjectFiles = {};
+                updateFileInfo(uploadedFiles);
+                return;
+            }
+
+            const readPromises = filesToProcess.map(file => readFile(file).then(content => ({ name: file.name, content: content })));
+
+            try {
+                const results = await Promise.all(readPromises);
+                
+                results.forEach(result => {
+                    uploadedFiles[result.name] = result.content;
+                });
+                
+                currentProjectFiles = { ...uploadedFiles }; // Set proyek awal sama dengan file yang diunggah
+                updateFileInfo(uploadedFiles);
+                generationSection.classList.add('hidden');
+                refinementSection.classList.add('hidden');
+                downloadSection.classList.add('hidden');
+
+            } catch (error) {
+                console.error('File processing error:', error);
+                showModal('Kesalahan Pemrosesan File', error.message, true);
+                resetState();
+            }
+        }
+
+        // --- Event Listeners File ---
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => { 
+            handleFiles(e.target.files); 
+            e.target.value = null; 
+        });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-active'); });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('drag-active'); });
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-active'); handleFiles(e.dataTransfer.files); });
+        
+        // --- FUNGSI RENDERING & DOWNLOAD ---
+
+        /** Merender array JSON file yang dihasilkan menjadi collapsible code blocks. */
+        function renderGeneratedFiles(filesArray) {
+            generationOutput.innerHTML = '';
+            generationSection.classList.remove('hidden');
+            downloadSection.classList.remove('hidden');
+
+            if (!Array.isArray(filesArray) || filesArray.length === 0) {
+                 generationOutput.innerHTML = '<p class="p-4 text-orange-500">AI tidak menghasilkan file kode. Periksa perintah Anda.</p>';
+                 downloadZipButton.disabled = true;
+                 refinementSection.classList.add('hidden');
+                 return;
+            }
+            
+            downloadZipButton.disabled = false;
+            generatedFiles = filesArray; // Simpan hasil generasi ke state
+
+            // Update state proyek saat ini (currentProjectFiles)
+            generatedFiles.forEach(file => {
+                currentProjectFiles[file.fileName] = file.content;
+            });
+
+            // Aktifkan bagian perbaikan lanjutan
+            refinementSection.classList.remove('hidden');
+            
+            filesArray.forEach(file => {
+                const details = document.createElement('details');
+                details.className = 'group transition duration-300 ease-in-out border border-gray-200 rounded-lg overflow-hidden shadow-sm hover:shadow-md';
+                
+                const summary = document.createElement('summary');
+                summary.className = 'flex justify-between items-center px-4 py-3 cursor-pointer bg-gray-100 text-gray-800 font-bold hover:bg-gray-200 transition duration-150';
+                
+                // Tentukan status berdasarkan apakah file ada di uploadedFiles (UPDATE) atau tidak (CREATE)
+                const isUpdate = uploadedFiles.hasOwnProperty(file.fileName) || (Object.keys(uploadedFiles).length === 0 && !file.fileName.includes('manifest.json'));
+                const statusColor = isUpdate ? 'bg-orange-500' : 'bg-blue-500';
+                const statusText = isUpdate ? 'UPDATE' : 'BARU';
+                
+                summary.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="px-2 py-0.5 text-xs font-semibold rounded-full text-white ${statusColor}">${statusText}</span>
+                        <span>${file.fileName}</span>
+                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 ml-2 transform group-open:rotate-180 transition duration-200">
+                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                    </svg>
+                `;
+                
+                details.appendChild(summary);
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'p-4 bg-gray-800 text-gray-200 border-t border-gray-700';
+                
+                const copyBtn = document.createElement('button');
+                copyBtn.textContent = 'Salin Kode';
+                copyBtn.className = 'float-right px-3 py-1 mb-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-500 transition focus:outline-none';
+                copyBtn.onclick = () => copyToClipboard(file.content, copyBtn);
+                contentDiv.appendChild(copyBtn);
+
+
+                const codeBlock = document.createElement('pre');
+                codeBlock.className = 'code-container text-sm pt-8'; 
+                codeBlock.textContent = file.content;
+                
+                contentDiv.appendChild(codeBlock);
+                details.appendChild(contentDiv);
+                
+                generationOutput.appendChild(details);
+            });
+        }
+        
+        /** Menggabungkan file proyek saat ini menjadi ZIP dan memicu download. */
+        function downloadExtensionZip() {
+            if (Object.keys(currentProjectFiles).length === 0) {
+                showModal('Kesalahan Download', 'Tidak ada file untuk di-zip.', true);
+                return;
+            }
+
+            const zip = new JSZip();
+            for (const fileName in currentProjectFiles) {
+                zip.file(fileName, currentProjectFiles[fileName]);
+            }
+
+            downloadZipButton.textContent = 'Membuat ZIP...';
+            downloadZipButton.disabled = true;
+
+            zip.generateAsync({ type: "blob" })
+                .then(function(content) {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(content);
+                    link.download = 'ai_extension_bundle.zip';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    showModal('Download Berhasil', 'File ZIP ekstensi lengkap berhasil diunduh!', false);
+                })
+                .catch(err => {
+                     showModal('Kesalahan ZIP', 'Gagal membuat file ZIP.', true);
+                     console.error(err);
+                })
+                .finally(() => {
+                    downloadZipButton.textContent = '📥 Download Ekstensi Lengkap (.zip)';
+                    downloadZipButton.disabled = false;
+                });
+        }
+        
+        // --- FUNGSI GEMINI API ---
+
+        async function fetchWithBackoff(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        if (response.status !== 429 && response.status < 500) {
+                             throw new Error(`HTTP error! Status: ${response.status}`);
+                        }
+                        throw new Error("Temporary failure, initiating backoff.");
+                    }
+                    return response;
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        throw new Error(`Gagal menghubungi API setelah ${maxRetries} percobaan. Error: ${error.message}`);
+                    }
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        /** Menggabungkan konten file menjadi prompt terstruktur untuk Generasi Kode */
+        function createStructuredGenerationPrompt(files, command, isNewCreation) {
+             let prompt = "";
+             let fileContext = "";
+             
+             if (isNewCreation) {
+                 // Mode Buat Baru
+                 prompt = `Tugas Anda adalah membuat ekstensi browser lengkap dari awal. 
+                 **Perintah Pembuatan:** "${command}"
+                 
+                 Hasilkan SEMUA file yang diperlukan untuk ekstensi ini (minimal 'manifest.json' dan file kode/html yang diperlukan) sebagai output JSON.
+                 `;
+             } else {
+                 // Mode Edit/Refinement
+                 for (const name in files) {
+                     if (files.hasOwnProperty(name)) {
+                         const content = files[name].substring(0, 3000); 
+                         fileContext += `\n---\n**Nama File:** ${name}\n**Konten (Potongan):**\n\`\`\`\n${content}\n\`\`\`\n`;
+                     }
+                 }
+                 
+                 prompt = `Berdasarkan struktur file ekstensi yang **saat ini** diberikan, lakukan modifikasi, perbaikan, atau tambahkan fungsionalitas sesuai dengan **Perintah Edit/Perbaikan**.
+                 
+                 **Perintah Edit/Perbaikan:** "${command}"
+                 
+                 Hasilkan HANYA file-file yang *perlu* dibuat atau dimodifikasi. Output harus berupa kode LENGKAP untuk file yang bersangkutan.
+                 
+                 **Struktur File Ekstensi Saat Ini:** ${fileContext}
+                 `;
+             }
+             
+             return prompt;
+         }
+
+
+        /** Fungsi utama untuk memanggil Gemini untuk membuat atau memodifikasi kode */
+        async function callGeminiCodeGenerator(command, contextFiles, loadingIndicator, buttonToDisable) {
+            if (!command) {
+                showModal('Perintah Kosong', 'Harap masukkan perintah edit/pembuatan yang jelas terlebih dahulu.', false);
+                return;
+            }
+            
+            const isNewCreation = Object.keys(uploadedFiles).length === 0 && Object.keys(contextFiles).length === 0;
+            
+            // Jika konteks hilang saat refinement, kita perlu memastikan kita punya sesuatu untuk dikerjakan
+            const contextForAI = Object.keys(contextFiles).length > 0 ? contextFiles : uploadedFiles; 
+            if (!isNewCreation && Object.keys(contextForAI).length === 0) {
+                 showModal('Konteks Hilang', 'File yang diunggah hilang. Silakan unggah ulang atau gunakan mode "Buat Baru".', true);
+                 return;
+            }
+
+
+            buttonToDisable.disabled = true;
+            generateButton.disabled = true;
+            refineButton.disabled = true;
+
+            loadingIndicator.classList.remove('hidden');
+            generationOutput.innerHTML = '<p class="p-4 text-gray-500">Menganalisis perintah dan menghasilkan kode...</p>';
+            generationSection.classList.remove('hidden');
+            downloadZipButton.disabled = true; 
+
+            // Gunakan contextForAI untuk pembuatan prompt
+            const userQuery = createStructuredGenerationPrompt(contextForAI, command, isNewCreation);
+            
+            const responseSchema = {
+                type: "ARRAY",
+                description: "Array of files to be created or updated based on the command.",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        "fileName": { "type": "STRING", "description": "Nama file yang akan dibuat atau diedit, misalnya popup.css" },
+                        "content": { "type": "STRING", "description": "Konten LENGKAP dari file tersebut (kode, JSON, atau CSS). Pastikan kode adalah valid dan lengkap." },
+                        "action": { "type": "STRING", "description": "Aksi yang disarankan: 'CREATE' jika file baru, 'UPDATE' jika file yang sudah ada diubah." }
+                    },
+                    required: ["fileName", "content", "action"]
+                }
+            };
+            
+            const systemPrompt = "Anda adalah Ahli Generasi Kode Ekstensi AI. Tugas Anda adalah menghasilkan KONTEN LENGKAP file (kode, css, atau json) yang dibutuhkan untuk memenuhi Perintah. Output HARUS berupa JSON yang sesuai dengan skema yang diberikan. Jangan tambahkan teks lain selain JSON. Selalu gunakan Bahasa Indonesia dalam penjelasan atau komentar kode.";
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                }
+            };
+
+            try {
+                const response = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (jsonText) {
+                    try {
+                        const parsedJson = JSON.parse(jsonText);
+                        renderGeneratedFiles(parsedJson);
+                    } catch (e) {
+                        generationOutput.innerHTML = `<p class="p-4 text-red-500">AI gagal memberikan output JSON yang valid. Ini adalah respons mentahnya:<pre class="bg-gray-100 p-2 mt-2 rounded">${jsonText}</pre></p>`;
+                        console.error("JSON Parsing Error:", e);
+                    }
+                } else {
+                    generationOutput.innerHTML = '<p class="p-4 text-red-500">AI tidak memberikan respons kode yang valid.</p>';
+                    console.error('Gemini API response missing JSON text:', result);
+                }
+
+            } catch (error) {
+                console.error('Gemini API call failed:', error);
+                generationOutput.innerHTML = '<p class="p-4 text-red-500">Terjadi kesalahan pada panggilan API Generasi Kode. Coba lagi.</p>';
+                showModal('Kesalahan API Generasi', error.message, true);
+
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                generateButton.disabled = false;
+                refineButton.disabled = false;
+            }
+        }
+        
+        // --- EVENT HANDLERS UTAMA ---
+
+        // Handler untuk Perintah Awal (Buat Baru/Modifikasi)
+        function handleInitialGeneration() {
+            const command = editCommand.value.trim();
+            callGeminiCodeGenerator(command, uploadedFiles, generationLoadingIndicator, generateButton);
+        }
+
+        // Handler untuk Perintah Perbaikan Lanjutan
+        function handleRefinement() {
+             const command = refineCommand.value.trim();
+             // Gunakan currentProjectFiles sebagai konteks, karena ini adalah kode yang sedang di debug
+             if (Object.keys(currentProjectFiles).length === 0) {
+                 showModal('Proyek Belum Ada', 'Harap jalankan perintah awal (Langkah 2) terlebih dahulu.', true);
+                 return;
+             }
+             callGeminiCodeGenerator(command, currentProjectFiles, generationLoadingIndicator, refineButton);
+             // Kosongkan perintah perbaikan setelah dieksekusi
+             refineCommand.value = '';
+        }
+
+        
+        // --- Event Listener Tombol Generate dan Download ---
+        generateButton.addEventListener('click', handleInitialGeneration);
+        refineButton.addEventListener('click', handleRefinement);
+        downloadZipButton.addEventListener('click', downloadExtensionZip);
+
+        // --- Inisialisasi Firebase (Diperlukan oleh lingkungan) ---
+        
+        async function initializeFirebase() {
+             if (firebaseConfig) {
+                 try {
+                     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+                     const { getAuth, signInWithCustomToken, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                     const { getFirestore, setLogLevel } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+                     
+                     const app = initializeApp(firebaseConfig);
+                     const auth = getAuth(app);
+                     const db = getFirestore(app);
+                     setLogLevel('Debug'); 
+
+                     if (initialAuthToken) {
+                         await signInWithCustomToken(auth, initialAuthToken);
+                     } else {
+                         await signInAnonymously(auth);
+                     }
+                 } catch (e) {
+                     console.error("Firebase initialization or sign-in failed:", e);
+                 }
+             } else {
+                 console.warn("Firebase config not available. Proceeding without database connectivity.");
+             }
+         }
+
+        window.onload = initializeFirebase;
+    </script>
+</body>
+</html>
