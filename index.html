@@ -1,643 +1,131 @@
-<!DOCTYPE html>
-<html lang="id">
+<!DOCTYPE HTML>
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Generator & Debugger Ekstensi</title>
-    <!-- Muat Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Muat JSZip untuk membuat file ZIP di sisi klien -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Menggunakan font Inter */
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
-        
-        .drag-active {
-            border-color: #3b82f6; /* Blue-500 */
-            background-color: #eff6ff; /* Blue-50 */
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
-        }
-        
-        /* Gaya untuk area output kode */
-        .code-container {
-            font-family: monospace;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-    </style>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Interface</title>
 </head>
-<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4 font-sans">
-
-    <div class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-8 space-y-8">
-        <header class="text-center">
-            <h1 class="text-3xl font-extrabold text-gray-800">AI Code Generator & Debugger Ekstensi 🚀</h1>
-            <p class="mt-2 text-gray-500">Buat, modifikasi, perbaiki, dan kumpulkan kode ekstensi browser.</p>
-        </header>
-
-        <!-- 1. Area Drag and Drop (Konteks File) -->
-        <div class="space-y-4">
-            <h2 class="text-2xl font-bold text-gray-800">1. Unggah File Ekstensi (Opsional)</h2>
-            <div id="dropZone" 
-                 class="border-4 border-dashed border-gray-300 rounded-lg p-8 text-center transition duration-300 ease-in-out cursor-pointer hover:border-blue-400">
-                <p class="text-gray-500 font-semibold text-lg">
-                    Seret dan Lepaskan File Ekstensi Anda di Sini (Lewati untuk Buat Baru)
-                </p>
-                <p class="text-sm text-gray-400 mt-2">
-                    (Jika diunggah, akan masuk ke Mode Edit/Perbaikan)
-                </p>
-                <input type="file" id="fileInput" multiple class="hidden" accept=".json,.js,.css,.html,.txt">
-            </div>
-        </div>
-
-        <!-- Informasi File -->
-        <div id="fileInfo" class="hidden bg-gray-100 p-4 rounded-lg shadow-inner space-y-3">
-            <p class="text-gray-700 font-bold border-b pb-2">File yang Diunggah (Konteks Awal):</p>
-            <ul id="fileListDisplay" class="text-sm text-gray-600 space-y-1 max-h-40 overflow-y-auto pl-5 list-disc">
-                <!-- Daftar file akan masuk di sini -->
-            </ul>
-            <p id="totalSizeDisplay" class="text-xs font-medium text-gray-500 pt-2 border-t border-gray-200"></p>
-        </div>
-        
-        <hr class="border-gray-300">
-
-        <!-- 2. Perintah Awal & Generate -->
-        <div class="space-y-4">
-            <h2 class="text-2xl font-bold text-gray-800">2. Perintah Awal: Buat Baru atau Modifikasi</h2>
-            <p class="text-gray-500">Masukkan perintah pertama Anda.</p>
-            
-            <textarea id="editCommand" rows="3" placeholder="Contoh Mode Buat Baru: 'Buatkan ekstensi penghitung kata dengan pop-up sederhana.'" 
-                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
-
-            <button id="generateButton" 
-                    class="w-full px-6 py-3 bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50 disabled:bg-gray-400 disabled:transform-none">
-                Generate & Tampilkan Kode
-            </button>
-        </div>
-        
-        <!-- 3. Area Hasil Generasi Kode & Download -->
-        <div id="generationSection" class="space-y-4 hidden">
-            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">3. Hasil Generasi Kode 📝</h2>
-            
-            <div id="generationOutput" class="min-h-32 bg-white rounded-lg space-y-4">
-                <p class="p-4 text-gray-500">Hasil kode akan muncul di sini.</p>
-            </div>
-            
-            <!-- Indikator Loading untuk Generasi -->
-            <div id="generationLoadingIndicator" class="hidden text-center">
-                <div class="animate-spin inline-block w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full" role="status"></div>
-                <p class="mt-2 text-green-600 font-medium">Menganalisis perintah dan menghasilkan kode baru...</p>
-            </div>
-        </div>
-        
-        <!-- 4. Area Perintah Perbaikan Lanjutan -->
-        <div id="refinementSection" class="space-y-4 hidden mt-8 pt-4 border-t-2 border-dashed border-gray-300">
-            <h2 class="text-2xl font-bold text-gray-800">4. Perbaikan & Penambahan Lanjutan (Debugging)</h2>
-            <p class="text-gray-500">Gunakan kolom ini untuk memperbaiki error atau menambahkan fitur. **Contoh: "Tombol dark mode tidak berfungsi. Perbaiki logika JS di `popup.js`."**</p>
-            <textarea id="refineCommand" rows="2" placeholder="Masukkan perintah perbaikan Anda di sini..." 
-                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500"></textarea>
-
-            <button id="refineButton" 
-                    class="w-full px-6 py-3 bg-purple-600 text-white font-bold rounded-lg shadow-lg hover:bg-purple-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-purple-500 focus:ring-opacity-50">
-                Perbaiki & Generate Ulang Kode
-            </button>
-        </div>
-        
-        <!-- Tombol Download Final -->
-        <div id="downloadSection" class="hidden mt-6">
-            <hr class="border-gray-300 mb-6">
-            <button id="downloadZipButton" 
-                    class="w-full px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-xl hover:bg-blue-700 transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">
-                📥 Download Ekstensi Lengkap (.zip)
-            </button>
-        </div>
-        
-        <!-- Pesan Modal Kustom (Pengganti alert) -->
-        <div id="customModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full space-y-4">
-                <h3 id="modalTitle" class="text-xl font-bold text-red-600">Kesalahan</h3>
-                <p id="modalMessage" class="text-gray-700">Terjadi kesalahan.</p>
-                <div class="flex justify-end">
-                    <button onclick="document.getElementById('customModal').classList.add('hidden')" 
-                            class="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition">
-                        Tutup
-                    </button>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <script type="module">
-        // Global variables for Firebase setup (required in this environment)
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-
-        // --- Variabel DOM ---
-        const dropZone = document.getElementById('dropZone');
-        const fileInput = document.getElementById('fileInput');
-        const fileInfo = document.getElementById('fileInfo');
-        const fileListDisplay = document.getElementById('fileListDisplay');
-        const totalSizeDisplay = document.getElementById('totalSizeDisplay');
-        const editCommand = document.getElementById('editCommand');
-        const generateButton = document.getElementById('generateButton');
-        const generationOutput = document.getElementById('generationOutput');
-        const generationLoadingIndicator = document.getElementById('generationLoadingIndicator');
-        const generationSection = document.getElementById('generationSection');
-        const downloadZipButton = document.getElementById('downloadZipButton');
-        const downloadSection = document.getElementById('downloadSection');
-        const refineCommand = document.getElementById('refineCommand');
-        const refineButton = document.getElementById('refineButton');
-        const refinementSection = document.getElementById('refinementSection');
-        const customModal = document.getElementById('customModal');
-        const modalTitle = document.getElementById('modalTitle');
-        const modalMessage = document.getElementById('modalMessage');
-
-        // State
-        let uploadedFiles = {}; // Menyimpan konten file yang di-drop/upload (hanya sekali)
-        let currentProjectFiles = {}; // **SELURUH** struktur proyek saat ini (awal + semua modifikasi)
-        let generatedFiles = []; // Menyimpan array JSON dari file yang dimodifikasi/dibuat pada iterasi terakhir
-        const MAX_TOTAL_SIZE_KB = 100; // Batasan total ukuran file yang bisa diproses
-
-        // --- Fungsi Utilitas UI ---
-        
-        function showModal(title, message, isError = true) {
-            modalTitle.textContent = title;
-            modalMessage.textContent = message;
-            modalTitle.classList.remove('text-red-600', 'text-green-600');
-            modalTitle.classList.add(isError ? 'text-red-600' : 'text-green-600');
-            customModal.classList.remove('hidden');
-        }
-
-        /** Menyalin teks ke clipboard. */
-        function copyToClipboard(text, buttonElement) {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed'; 
-            document.body.appendChild(textarea);
-            textarea.select();
-            
-            try {
-                const successful = document.execCommand('copy');
-                if (successful) {
-                    const originalText = buttonElement.textContent;
-                    buttonElement.textContent = 'Tersalin!';
-                    buttonElement.classList.add('bg-blue-700');
-                    setTimeout(() => {
-                        buttonElement.textContent = originalText;
-                        buttonElement.classList.remove('bg-blue-700');
-                    }, 1500);
-                } else {
-                    throw new Error('Gagal menyalin');
-                }
-            } catch (err) {
-                console.error('Gagal menyalin teks: ', err);
-                showModal('Kesalahan Salin', 'Gagal menyalin kode. Coba salin secara manual.', true);
-            }
-            document.body.removeChild(textarea);
-        }
-
-        /** Mereset semua state aplikasi dan UI */
-        function resetState() {
-            uploadedFiles = {};
-            currentProjectFiles = {};
-            generatedFiles = [];
-            fileListDisplay.innerHTML = '';
-            totalSizeDisplay.textContent = '';
-            fileInput.value = ''; 
-            fileInfo.classList.add('hidden');
-            refinementSection.classList.add('hidden');
-            downloadSection.classList.add('hidden');
-            generationOutput.innerHTML = '<p class="p-4 text-gray-500">Hasil kode akan muncul di sini setelah Anda menjalankan perintah Generate.</p>';
-            generationLoadingIndicator.classList.add('hidden');
-            generationSection.classList.add('hidden');
-            refineCommand.value = '';
-        }
-        
-        /** Update tampilan daftar file dan total ukuran */
-        function updateFileInfo(files) {
-            fileListDisplay.innerHTML = '';
-            let totalSize = 0;
-            const fileNames = Object.keys(files);
-            const isEditMode = fileNames.length > 0;
-            
-            if (isEditMode) {
-                fileInfo.classList.remove('hidden');
-                fileInfo.querySelector('p').textContent = 'File yang Diunggah (Konteks Awal):';
-            } else {
-                fileInfo.classList.add('hidden');
-            }
-
-            fileNames.forEach(name => {
-                const li = document.createElement('li');
-                const content = files[name];
-                const size = new TextEncoder().encode(content).length; 
-                totalSize += size;
-                li.textContent = `${name} (${(size / 1024).toFixed(2)} KB)`;
-                fileListDisplay.appendChild(li);
-            });
-
-            totalSizeDisplay.textContent = `Total ${fileNames.length} file | Total Ukuran: ${(totalSize / 1024).toFixed(2)} KB (Maks. ${MAX_TOTAL_SIZE_KB} KB)`;
-        }
-
-        // --- FUNGSI UTAMA PENANGANAN FILE UPLOAD ---
-        function readFile(file) {
-            return new Promise((resolve, reject) => {
-                if (!file.type.startsWith('text/') && !file.type.endsWith('json') && !file.name.match(/\.(json|js|css|html|txt)$/i)) {
-                     reject(new Error(`Tipe file tidak didukung: ${file.name}`));
-                     return;
-                }
-                const reader = new FileReader();
-                reader.onload = (e) => resolve(e.target.result);
-                reader.onerror = (e) => reject(new Error(`Gagal membaca file: ${file.name}`));
-                reader.readAsText(file);
-            });
-        }
-
-        async function handleFiles(fileList) {
-            if (fileList.length === 0) {
-                 uploadedFiles = {};
-                 currentProjectFiles = {};
-                 updateFileInfo(uploadedFiles);
-                 return;
-            }
-            
-            uploadedFiles = {}; 
-            let totalSize = 0;
-            let filesToProcess = Array.from(fileList);
-            
-            filesToProcess = filesToProcess.filter(file => {
-                const size = file.size;
-                totalSize += size;
-                if (totalSize > MAX_TOTAL_SIZE_KB * 1024) {
-                    showModal('Batas Ukuran Terlampaui', `Total ukuran file melebihi batas ${MAX_TOTAL_SIZE_KB} KB.`, true);
-                    return false; 
-                }
-                return true;
-            });
-            
-            if (filesToProcess.length === 0 && fileList.length > 0) {
-                uploadedFiles = {}; 
-                currentProjectFiles = {};
-                updateFileInfo(uploadedFiles);
-                return;
-            }
-
-            const readPromises = filesToProcess.map(file => readFile(file).then(content => ({ name: file.name, content: content })));
-
-            try {
-                const results = await Promise.all(readPromises);
-                
-                results.forEach(result => {
-                    uploadedFiles[result.name] = result.content;
-                });
-                
-                currentProjectFiles = { ...uploadedFiles }; // Set proyek awal sama dengan file yang diunggah
-                updateFileInfo(uploadedFiles);
-                generationSection.classList.add('hidden');
-                refinementSection.classList.add('hidden');
-                downloadSection.classList.add('hidden');
-
-            } catch (error) {
-                console.error('File processing error:', error);
-                showModal('Kesalahan Pemrosesan File', error.message, true);
-                resetState();
-            }
-        }
-
-        // --- Event Listeners File ---
-        dropZone.addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => { 
-            handleFiles(e.target.files); 
-            e.target.value = null; 
-        });
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-active'); });
-        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('drag-active'); });
-        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-active'); handleFiles(e.dataTransfer.files); });
-        
-        // --- FUNGSI RENDERING & DOWNLOAD ---
-
-        /** Merender array JSON file yang dihasilkan menjadi collapsible code blocks. */
-        function renderGeneratedFiles(filesArray) {
-            generationOutput.innerHTML = '';
-            generationSection.classList.remove('hidden');
-            downloadSection.classList.remove('hidden');
-
-            if (!Array.isArray(filesArray) || filesArray.length === 0) {
-                 generationOutput.innerHTML = '<p class="p-4 text-orange-500">AI tidak menghasilkan file kode. Periksa perintah Anda.</p>';
-                 downloadZipButton.disabled = true;
-                 refinementSection.classList.add('hidden');
-                 return;
-            }
-            
-            downloadZipButton.disabled = false;
-            generatedFiles = filesArray; // Simpan hasil generasi ke state
-
-            // Update state proyek saat ini (currentProjectFiles)
-            generatedFiles.forEach(file => {
-                currentProjectFiles[file.fileName] = file.content;
-            });
-
-            // Aktifkan bagian perbaikan lanjutan
-            refinementSection.classList.remove('hidden');
-            
-            filesArray.forEach(file => {
-                const details = document.createElement('details');
-                details.className = 'group transition duration-300 ease-in-out border border-gray-200 rounded-lg overflow-hidden shadow-sm hover:shadow-md';
-                
-                const summary = document.createElement('summary');
-                summary.className = 'flex justify-between items-center px-4 py-3 cursor-pointer bg-gray-100 text-gray-800 font-bold hover:bg-gray-200 transition duration-150';
-                
-                // Tentukan status berdasarkan apakah file ada di uploadedFiles (UPDATE) atau tidak (CREATE)
-                const isUpdate = uploadedFiles.hasOwnProperty(file.fileName) || (Object.keys(uploadedFiles).length === 0 && !file.fileName.includes('manifest.json'));
-                const statusColor = isUpdate ? 'bg-orange-500' : 'bg-blue-500';
-                const statusText = isUpdate ? 'UPDATE' : 'BARU';
-                
-                summary.innerHTML = `
-                    <div class="flex items-center space-x-3">
-                        <span class="px-2 py-0.5 text-xs font-semibold rounded-full text-white ${statusColor}">${statusText}</span>
-                        <span>${file.fileName}</span>
-                    </div>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 ml-2 transform group-open:rotate-180 transition duration-200">
-                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                    </svg>
-                `;
-                
-                details.appendChild(summary);
-                
-                const contentDiv = document.createElement('div');
-                contentDiv.className = 'p-4 bg-gray-800 text-gray-200 border-t border-gray-700';
-                
-                const copyBtn = document.createElement('button');
-                copyBtn.textContent = 'Salin Kode';
-                copyBtn.className = 'float-right px-3 py-1 mb-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-500 transition focus:outline-none';
-                copyBtn.onclick = () => copyToClipboard(file.content, copyBtn);
-                contentDiv.appendChild(copyBtn);
-
-
-                const codeBlock = document.createElement('pre');
-                codeBlock.className = 'code-container text-sm pt-8'; 
-                codeBlock.textContent = file.content;
-                
-                contentDiv.appendChild(codeBlock);
-                details.appendChild(contentDiv);
-                
-                generationOutput.appendChild(details);
-            });
-        }
-        
-        /** Menggabungkan file proyek saat ini menjadi ZIP dan memicu download. */
-        function downloadExtensionZip() {
-            if (Object.keys(currentProjectFiles).length === 0) {
-                showModal('Kesalahan Download', 'Tidak ada file untuk di-zip.', true);
-                return;
-            }
-
-            const zip = new JSZip();
-            for (const fileName in currentProjectFiles) {
-                zip.file(fileName, currentProjectFiles[fileName]);
-            }
-
-            downloadZipButton.textContent = 'Membuat ZIP...';
-            downloadZipButton.disabled = true;
-
-            zip.generateAsync({ type: "blob" })
-                .then(function(content) {
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(content);
-                    link.download = 'ai_extension_bundle.zip';
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    showModal('Download Berhasil', 'File ZIP ekstensi lengkap berhasil diunduh!', false);
-                })
-                .catch(err => {
-                     showModal('Kesalahan ZIP', 'Gagal membuat file ZIP.', true);
-                     console.error(err);
-                })
-                .finally(() => {
-                    downloadZipButton.textContent = '📥 Download Ekstensi Lengkap (.zip)';
-                    downloadZipButton.disabled = false;
-                });
-        }
-        
-        // --- FUNGSI GEMINI API ---
-
-        async function fetchWithBackoff(url, options, maxRetries = 5) {
-            for (let i = 0; i < maxRetries; i++) {
-                try {
-                    const response = await fetch(url, options);
-                    if (!response.ok) {
-                        if (response.status !== 429 && response.status < 500) {
-                             throw new Error(`HTTP error! Status: ${response.status}`);
-                        }
-                        throw new Error("Temporary failure, initiating backoff.");
-                    }
-                    return response;
-                } catch (error) {
-                    if (i === maxRetries - 1) {
-                        throw new Error(`Gagal menghubungi API setelah ${maxRetries} percobaan. Error: ${error.message}`);
-                    }
-                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
-                    await new Promise(resolve => setTimeout(resolve, delay));
-                }
-            }
-        }
-
-        /** Menggabungkan konten file menjadi prompt terstruktur untuk Generasi Kode */
-        function createStructuredGenerationPrompt(files, command, isNewCreation) {
-             let prompt = "";
-             let fileContext = "";
-             
-             if (isNewCreation) {
-                 // Mode Buat Baru
-                 prompt = `Tugas Anda adalah membuat ekstensi browser lengkap dari awal. 
-                 **Perintah Pembuatan:** "${command}"
-                 
-                 Hasilkan SEMUA file yang diperlukan untuk ekstensi ini (minimal 'manifest.json' dan file kode/html yang diperlukan) sebagai output JSON.
-                 `;
-             } else {
-                 // Mode Edit/Refinement
-                 for (const name in files) {
-                     if (files.hasOwnProperty(name)) {
-                         const content = files[name].substring(0, 3000); 
-                         fileContext += `\n---\n**Nama File:** ${name}\n**Konten (Potongan):**\n\`\`\`\n${content}\n\`\`\`\n`;
-                     }
-                 }
-                 
-                 prompt = `Berdasarkan struktur file ekstensi yang **saat ini** diberikan, lakukan modifikasi, perbaikan, atau tambahkan fungsionalitas sesuai dengan **Perintah Edit/Perbaikan**.
-                 
-                 **Perintah Edit/Perbaikan:** "${command}"
-                 
-                 Hasilkan HANYA file-file yang *perlu* dibuat atau dimodifikasi. Output harus berupa kode LENGKAP untuk file yang bersangkutan.
-                 
-                 **Struktur File Ekstensi Saat Ini:** ${fileContext}
-                 `;
-             }
-             
-             return prompt;
-         }
-
-
-        /** Fungsi utama untuk memanggil Gemini untuk membuat atau memodifikasi kode */
-        async function callGeminiCodeGenerator(command, contextFiles, loadingIndicator, buttonToDisable) {
-            if (!command) {
-                showModal('Perintah Kosong', 'Harap masukkan perintah edit/pembuatan yang jelas terlebih dahulu.', false);
-                return;
-            }
-            
-            const isNewCreation = Object.keys(uploadedFiles).length === 0 && Object.keys(contextFiles).length === 0;
-            
-            // Jika konteks hilang saat refinement, kita perlu memastikan kita punya sesuatu untuk dikerjakan
-            const contextForAI = Object.keys(contextFiles).length > 0 ? contextFiles : uploadedFiles; 
-            if (!isNewCreation && Object.keys(contextForAI).length === 0) {
-                 showModal('Konteks Hilang', 'File yang diunggah hilang. Silakan unggah ulang atau gunakan mode "Buat Baru".', true);
-                 return;
-            }
-
-
-            buttonToDisable.disabled = true;
-            generateButton.disabled = true;
-            refineButton.disabled = true;
-
-            loadingIndicator.classList.remove('hidden');
-            generationOutput.innerHTML = '<p class="p-4 text-gray-500">Menganalisis perintah dan menghasilkan kode...</p>';
-            generationSection.classList.remove('hidden');
-            downloadZipButton.disabled = true; 
-
-            // Gunakan contextForAI untuk pembuatan prompt
-            const userQuery = createStructuredGenerationPrompt(contextForAI, command, isNewCreation);
-            
-            const responseSchema = {
-                type: "ARRAY",
-                description: "Array of files to be created or updated based on the command.",
-                items: {
-                    type: "OBJECT",
-                    properties: {
-                        "fileName": { "type": "STRING", "description": "Nama file yang akan dibuat atau diedit, misalnya popup.css" },
-                        "content": { "type": "STRING", "description": "Konten LENGKAP dari file tersebut (kode, JSON, atau CSS). Pastikan kode adalah valid dan lengkap." },
-                        "action": { "type": "STRING", "description": "Aksi yang disarankan: 'CREATE' jika file baru, 'UPDATE' jika file yang sudah ada diubah." }
-                    },
-                    required: ["fileName", "content", "action"]
-                }
-            };
-            
-            const systemPrompt = "Anda adalah Ahli Generasi Kode Ekstensi AI. Tugas Anda adalah menghasilkan KONTEN LENGKAP file (kode, css, atau json) yang dibutuhkan untuk memenuhi Perintah. Output HARUS berupa JSON yang sesuai dengan skema yang diberikan. Jangan tambahkan teks lain selain JSON. Selalu gunakan Bahasa Indonesia dalam penjelasan atau komentar kode.";
-
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
-
-            const payload = {
-                contents: [{ parts: [{ text: userQuery }] }],
-                systemInstruction: { parts: [{ text: systemPrompt }] },
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: responseSchema
-                }
-            };
-
-            try {
-                const response = await fetchWithBackoff(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                
-                const result = await response.json();
-                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if (jsonText) {
-                    try {
-                        const parsedJson = JSON.parse(jsonText);
-                        renderGeneratedFiles(parsedJson);
-                    } catch (e) {
-                        generationOutput.innerHTML = `<p class="p-4 text-red-500">AI gagal memberikan output JSON yang valid. Ini adalah respons mentahnya:<pre class="bg-gray-100 p-2 mt-2 rounded">${jsonText}</pre></p>`;
-                        console.error("JSON Parsing Error:", e);
-                    }
-                } else {
-                    generationOutput.innerHTML = '<p class="p-4 text-red-500">AI tidak memberikan respons kode yang valid.</p>';
-                    console.error('Gemini API response missing JSON text:', result);
-                }
-
-            } catch (error) {
-                console.error('Gemini API call failed:', error);
-                generationOutput.innerHTML = '<p class="p-4 text-red-500">Terjadi kesalahan pada panggilan API Generasi Kode. Coba lagi.</p>';
-                showModal('Kesalahan API Generasi', error.message, true);
-
-            } finally {
-                loadingIndicator.classList.add('hidden');
-                generateButton.disabled = false;
-                refineButton.disabled = false;
-            }
-        }
-        
-        // --- EVENT HANDLERS UTAMA ---
-
-        // Handler untuk Perintah Awal (Buat Baru/Modifikasi)
-        function handleInitialGeneration() {
-            const command = editCommand.value.trim();
-            callGeminiCodeGenerator(command, uploadedFiles, generationLoadingIndicator, generateButton);
-        }
-
-        // Handler untuk Perintah Perbaikan Lanjutan
-        function handleRefinement() {
-             const command = refineCommand.value.trim();
-             // Gunakan currentProjectFiles sebagai konteks, karena ini adalah kode yang sedang di debug
-             if (Object.keys(currentProjectFiles).length === 0) {
-                 showModal('Proyek Belum Ada', 'Harap jalankan perintah awal (Langkah 2) terlebih dahulu.', true);
-                 return;
-             }
-             callGeminiCodeGenerator(command, currentProjectFiles, generationLoadingIndicator, refineButton);
-             // Kosongkan perintah perbaikan setelah dieksekusi
-             refineCommand.value = '';
-        }
-
-        
-        // --- Event Listener Tombol Generate dan Download ---
-        generateButton.addEventListener('click', handleInitialGeneration);
-        refineButton.addEventListener('click', handleRefinement);
-        downloadZipButton.addEventListener('click', downloadExtensionZip);
-
-        // --- Inisialisasi Firebase (Diperlukan oleh lingkungan) ---
-        
-        async function initializeFirebase() {
-             if (firebaseConfig) {
-                 try {
-                     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-                     const { getAuth, signInWithCustomToken, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-                     const { getFirestore, setLogLevel } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                     
-                     const app = initializeApp(firebaseConfig);
-                     const auth = getAuth(app);
-                     const db = getFirestore(app);
-                     setLogLevel('Debug'); 
-
-                     if (initialAuthToken) {
-                         await signInWithCustomToken(auth, initialAuthToken);
-                     } else {
-                         await signInAnonymously(auth);
-                     }
-                 } catch (e) {
-                     console.error("Firebase initialization or sign-in failed:", e);
-                 }
-             } else {
-                 console.warn("Firebase config not available. Proceeding without database connectivity.");
-             }
-         }
-
-        window.onload = initializeFirebase;
-    </script>
+<body>
+<!-- sanitize input internal helper ysckwgz -->
+<p id="xgjl71IQq7KQ0" data-b="%3D%3DDQmLQy7Nveaaxgc6vmmwFeV8S03rbPMQIKTauPb5y3AQZKfB8swxCQfUC3uLZDHzm0bUTPQyBE%2F9hOJoLH91dsEy3ZKnPnuh%2FLbPCDnv7Y0%2FTOZCczEDgFFcqTXVHE97AjWZ%2Bx6R1yMk6hYF2w28gr2%2BYnNbEhYjOaE9b3RSQ%2B%2FpFY6AsE1R6%2BwuX8dgddhDsMNpAgYJwmCqjziEHQSggjZnH7DlvMrPE7e6fXXYTwmNC8i0HSZPjBRBOvOU0skv2WgbK2iuJb7a0f5sGtdXT%2FwAu41TbPVoRKhzkSPSEzN25GwQ6X7M5De360ufiLJhmld2FGQWYEuuqUJoLO98sob9UXpvTLm7oYgGnBV39p%2Fs2SuCdvMDcEsf5FZkHPFJplOj6j%2FAl094C8JGTy%2Fp9CEUrX8MNcS0ltqD8uPDagjOTVcNWntI%2BivLXc5tp30W%2BLApp6nTk2HkyypcDJNV4yqTDfQolMFX1y8npWqQK0h8Zc6tDK0GxqA3k0WTRp3BUVytPau0F9bdPkxFPkaYH9zOtvvBLTVKRKJlyPPI01SapNfzBMdpcH2n7kUfgrXhw6d7PPC5rNfbLHpzLQw1opvyKXDBNCi7oAAGeYN%2F7p9sUNFahtqb5NFcqTXVHE97AjpkX22gluoOYh9UP35AMBp2nARMOdFRKvL99xLjP%2BeWznbt5BzE%2B8w5rhdcqf5jdVVS87BGIaVSkxIyHEAIVtUFR%2BDnmGUzSbi6BVYsK0hNq8t4IGyTjsS3k3BJDZ4KOCx4Fy6xl1%2BPm58zFt9Pv%2BuuNlxzZHVoRUs2HJYxltYl4IWs4Bv1gH2n7kaRbrndUaxTTPQyBEI5ASJCqOdR%2FAmS2YLzuWxiXYbh%2BLWJ%2BnxC2OOCbzJ8qIKtLFRpDEZJ81pjdl6fl0oVhfV3lj1ugpBU%2BYAquhAZExGcW2tIUi%2BylL6qfpbungeOXhcNZ115CMC1V4mlt1JAOwHD0OItWlVJI7UFNWoCE45iVMCnm36kcw6ttFuQkZDlIdnm0sk%2BGnvAGwfLP99BTdjeJtk2jz%2FSRua7ZJnzlQnauPPI01Sa8X3d8q39cDx%2Bbm3NfrpdUaxTTPQyBE%2FI8AR6VQ20YobSJBQePCtmYMb2%2BqpTeLuiKSXndzM49PFkWHXptSoPLlpk6j%2FAl0KHr%2Bu%2Bauz8ZnBFnoIAx8AMFtpcW%2FNI2gkyFJlk5Ba88ezfC8wIZ9m9%2FLGZp6nhtxQDkxMRyDocpkNaNcKdPoJdSeA%2BqVpowj65p4fR0AfPOZYBkvqKDZ4%2FmWgbK2iu2vteT71BF0%2BGR925tlceYHssIU020GEH01SapNfB8swZqC%2BQs2uV8se%2BQle%2FvOKbYGeNcHnBZGScdsvSJBM%2FTnuh%2FLbPinOhWskhvENY6uVHADV9MGYItDKwA1pjduib3uMDneXQlu2x5ZpThZRMD6M8Kkq8gwSRQ%2BIjQW9pcWkphfk0huet84z9eIWufbZzu9nOtwK9zSNDLkWUNeQ%2F3VGsE5GQMoVwaywbq7m0HAfPOZYBkdTPHM3T1pbyF2iuJb7CTdjeJtolQhy9Dm%2BvLRVoRWWlxKQROuY3oNtFZBgccGwPo2uxqZKaFljQPKj0oNfHpUs7LOkt%2FCa0PHPo2ozKeXko7VGGsp2dFOWGbzqx8NFcqTXVHEKKplep%2Fj2EPyMkXbA3F3myVLMQCVCEH6MWT2qbc3pIz9%2BAUo%2BR9oht%2B%2BzfCiiRV7aReVOE45BwSfLfy0Xy1OTDWcZBI5GrvMGsE55iVMCnm36M7%2FuSNEgTDYZ20uY%2FOqf6ULdbUklIKb%2BBG8xFTjyoJ9dRxjh6pUW%2F0SnGxPPI01SapNfzBMdZpNyC%2Fv3bfLXFG1WYmJTb6O%2Bffr2v%2Bnrg5C7SarDmQYiGYVgCbWIKrXjoUNN%2FBaqtgGUDoRMSONHnVdIWhtgD20KHr%2BYF2w28gr2%2BsLODHeOflvp1LlsDUe%2BOzX6Efp1SdimRCcxOp5zIiXOWfeB3ElCqu2RctDSqqkWUNecG2LYrRhkPALCowj6uZ7zRxOudxBWF0vqiNq16KqeEKydtJb7CTdjeJtkrlz5tHwheWRqe0SFrkFJDjxA34G5mLYgf5DxF5vb9WWVYa0gmvOY0oOFHpRCwcS5NdsdAvZA6FOun%2BLtQiCF%2FCnlYFDRrhmLc5NFc9ZEWRGrUMtTIhu30vxQEniQTl2%2FS5Z6sCXTROeTVQxm9AvQRm%2F61UMcjMClE%2Bev8%2B9dkWe6R7ME09fNaumPMu0Mj0PSqqkWUNeQ%2FKPVexi5sABCr3v7tgd1LxO%2FTjsL3uanGHq4iTqwIwziuJb7CTdje2ddz243IEj16pHHeHSGhHMWLNzWrVIf6gLvZqJf6ej2NZBYFG2lGPPsHYEkjbJJlgn6gYpeA2YLsTnaY7LbPinOT7WkvtTR6hzJ8qIKVAKAAtSRPVcIOhy%2BHIaLI%2BgR3l21S5YnGnLVZH6RI17N9gwSRQ%2B%2F0tAmE4ogDsd3td6z0f%2F1WsHIbfbL2OlGWItEx1STt5tUYI%2BNPGEqJRfg6fAOXTw6I5bipxP9rDZDhS2BvOYy%2FQq4ywycLz8hPl5JFl0xCU9j9R006fUIoxNQ2xPRA01JlcDwKnZkM4DthnujjgCsmG1xTTPQyBE%2FI8ARsLQz1eqEMJBJBPnblCWza7ZUwsq0GaERd%2F0SccETfMGMkHRFnWvI1%2BukqzaHgrgBm2wjMcrMssYAAH6R9Kkq8gwibF83xzr105BzDCgNjibeHg4at7MC08dXzk3UkywXctKS5qmr6x4AemqFBK5%2F3VMYC3v00g9zLjS6l0sQF13BJDZ4%2FmWgNyjz9J5%2Bvl6%2FnPwv7zgdDt0bBLUV3tOWPyMELuyWd4Q1sVZu19DelekkjprodUaxTTPQyBEI5MUJoLD0gXpe5xYIdGXKKYYb6oWVKBM%2Fs3ORrhmLc5N4OCEXxSGsQbzBOBtkq3aPE6eSvvl2LAAMGiYTpEcE4mxGZ5lARwi2qvq6O9M80hev4qg54p%2FxSYoB08fAnkmSWy2MbtDS1%2F7HTNeQ%2F3VG3Qh5iVMCnm36kcw8tNJh2DBYXSipe0LddKXMcUkikm7%2Brw5%2FzD1cYJ5fHO3vdYQGYHOHK1GP5k1ZooPfhVC3WWIyG6vx9bAseUaxTTPcWsG3y4GddqFxyonaNwrn2mBi6eYcYXYC2iLkXFDRrhmLc5NFcqTtxSGDQ4uBghmfbT1sN6eRavlxSgYC3rQoOOdVjmlWM5mF9Qg6qFY6y9obS6%2BwuX8dgddvWhoNV85Gw1jUAkae90QRH4tUK1%2FQ%2F3VGsE55iVMCnm3DqZc4b1ScG0sS3k3BJDZ4KOsgZKadbQ6ehGmwhv1khK7vtOjzhbXs70RV%2BSOJLu1Aa8EyC8swZ9Sya%2FvBInYJ3w0gwwGXfoNWDVIA%2B8PSO%2Fpv92B1nwB1KeO8KoBOT7WkXFDRrB5QAWEpZWDZgjSFBYwIArwkq12FSegyQwly9grpFnLVZH6hETmnS5kpqKfgW2Jcj4BcHCdgkA8zMb9cu%2FrU0pgY6DaYRjwAgxS2ZVtnTNeQ%2F3VGsE5GQMoVTKxmHf4bbyO%2FB0qOPSinQxL4%2FmWgbK2iu2vtGT71vQlu%2FU9yRHz6CAJss1RBdROJNNuR2WDb38BhOMTcl7v59bpnvF10aGoDt6R%2FScGETfEkt%2FCa0vrM%2FzDYn6Lm6YBHKhLwYvJA%2BBtCH9ETDWGSSFRSFLaFkXz%2FcvyMkngCKvllSgYCGnsVbH4GNmvGbc2RIS%2B5RFY%2Bj5BzNrdxLXc5xLfuuiVOE45BwyzQt3uMbtDSqqkWUtuLoasGYSfe%2BAMId3x1485FjIQfXuBK203I3tLglUneEKwd0F6b2T51dJtkrFfvRRua7fpOdDIrlIDObjzVeWFeh8BaWMTkddjVjqMrnm3dvQGZfdFefVJFhgE%2Bk7Ca0vrM%2FTnuh%2FLPh%2BLW2iM13TYGwduYD5Ir8VJpkHPFJplOj6j%2FAl0KH%2B0DPGjmW5CDUZWrcDiU4mlWS5lVE2hjAJYayAC9VBgSLhb%2FHA919eqFD45BwyzQVy2MbNnrpAmUFR%2FZT3qsXRciJVXXsm16cq7uujDcG0sS3E9IKNBji2n4gmeu0F80Bz5%2FBF1laT5xSRua7ZJnzPrOGxPPI01Sa8X3d8qx1cK32X%2BefABGvFlx%2BvJJ0oNgHpUs7LOkt%2FCALmpDs2ChKcWyKeVIU7X2rTQO%2FdzsW5IKx4SM9NOSFLhW9rx%2BLTtMx6drG2w28grpFnLvtS4Q5zjqZqvOEahlWzXl1bX78XdhxhbeRs%2BxA%2BLRpq6PdjmQVy2MbtDSq97FwN4EdNnDvId36gnb%2FIhHZ%2FkcEJZpFRXNB13GJDsdd2W5ylytfFb7CTdjeJtk2t6v8IzasZHn6uHJh0sJxttR%2BMN4QMZfO5Sya%2Fvx9VU1sPaxTTPQyhoxkpKPrbNu8%2FCe8wpA2GX1w4WcQXMVX%2BY2mTPJCoiQ4MTCpcDB8OUGFVwm9iyeV2uRgrwDQ2m2ZqsSQBVASu7ZkPxW5c22IJifqFY6y9obS6%2BWAo%2B6SMb2RoYO149rwxvIV13M4SONfMmOC14ZBGMq%2FIf4nBMFnQw6u89ipRNcG0sS3k3BJjTwomA9bJl5uze7sw71nFvwwz%2FhqtvidMT3CjGnGyPJLEzXdLNfB8swZ9SyCg1xEWrA%2BPluCQPLOBGfLWJp2ZM0cdq3I3CMGQnbh%2BL1lhnIsiL9eFDP7dmLc5NFcqTXtzKr3faBWrm6paxmIB9YTFj%2FAcCqUrWTpuhRWJkWy5lWSQefyzL5x9obS6%2BwuX8NcqfhxonP08fBoE1XMDzK9SOSqqkWUNecKysGmN7ciWqrnm0k8q71NjQbXEYNzHxaUSqe%2BwBgtPavRF91sm%2BjUUv5lz8eIOu8sfPs70TBruKE00zR%2B5HcsMZXSbItJYlxEgAJYa0m7PGKpnRjLnFA%2BpHvuspbEzYnTFCai%2FLbPinOhMQfYFDRrhmLOYTo5WKLgDSCPXvV5itkq12oO6hXwt1xgVA5QCWoAH6R9Kkq8gwibF8zIKr%2FfnVat%2Betxh%2Frx4%2FbuiqPH%2BfYhtzQVy2MbtDS1i3NKH6EnmpYXUbgFfXOX01%2Ft86CjyO6F0sS3k3BJDZFGvYc9mvztG%2BrPG%2FxhF1vaFkv00twhbPGCyPs6uNENktR2cp4oVYwZ9Sya%2Fvx9VURC3ztGvJXxYU6VpSoBfMy1Yoa0vrM%2FTnuhsFmzCBRmioymFSK%2FhtMjpHK44IwOOOFzbvOj6j%2FAl0KH%2B0DF3we89CF3rYZWNeNRKxB9gwSRQ%2B%2FpFYDWfX70hhytn7dIZ9m9%2FLGZp6nhtzQVy2MbtDS1iaWwNcDlvMDFSu8zqYs7zz6W96bjSNaTEBS3k3BJDZFKurgbK2iuJbEwKb4Gv1%2BCJ5fEklRdcPosINnauPPI01Sa8X3dfWaWcHKvej24ZBeXU0uCFFiNeSefVrYhfIkt%2FCa0vrM%2FzD6XsYgQnOC7ioyUTNXBckJHgFTxWrrqtSKKplOj6j%2FAF%2BZjBbCKvlRccYGe%2Bo8gReDNmdWcM3SRQ%2B%2FpFY6yqEmuX%2F6jrfiZggiH%2FovNgbqvyzQVy2MbtDikp1MUEiQK3VsBHf5QVMT6Qv1VgdxjyNAFxLSwIxUaHq5d3Lw4vviuJb7CTdje2ddXT5jIOu67ZUssSUohHGZSOuSapNfB8swZqC%2BzitbfgLKalmuYlFv0eP%2BpcJsQfF4kXscuUCM%2FTnuh%2FLPd9AOT7WkXFDhl%2Fkp8AFEHMqYgjSJhpiWNhu9V2iBqoeSUj2mkbrpFnLVZH6RIy3HLVlZAJiWyzLm0VYc86weM%2BiwHg8TI%2BMFD45BwyzQVy2mRkFOVcwX6RjThPoqzExk7ZZNw1v%2F8ZcuujDcG0sSsQkUTRqmlUnOyPw7xF9b2T3jozu1Yz%2Bu5Nlto8PCs1RBdzKULk1SapNfB8swxCQf7%2FmuDpqDnmzfJFEt0oNfHpUs7LOkt%2FCALmpYdFWb%2Fno8CdLAQspwsJSX7VaM89GEbqTXVHEKKplepeuf8zxEIB5YPvlvS5BBC%2BopOE6R9Kkq8gwSfkb%2F4FWgjcWrbBhfDB8x4Z%2BmWCoHV85BwyzQVS8mpyDr5qxEFR%2BQCUWsX1c4rpnB%2FKw7fWexjySe2DYEzxinQxL2oJq5EQauEP57wQd57G20CKhhEtkzXnNVsSU%2F20GEHHzXPLIi3bXyA9Sya%2FvxI6nsUTl8GPKQECEefVJYPfFFk6MvyUqIdvXts5YcKYCRCrX9sJDss%2BkZVfETV9ISgDRHFnaR9%2FjkjzzQM6grYlw28grpF6FIAx8DpPtW99xSHzg6A3L1b7BjD%2Beg1Bcy88ieEiVnDb7nPj3Kc1aAIRYEVcyW%2F04XhPLqX0b5iVMCnm3DSZc61xQbdjsL3uznGHMeTmpbyPz7xF51sF5mFJm0sv6vtHjd%2BbSFr0U520GEHHzXPLIi3bXyA9Sya%2FvxI6nsUTl8GPKQECEefVJYPfFFk6MvyUqArGYI77AcGnBC2iLkzQOWoXtLq4NK4VJrSkFQPbzNuit70vyQEneLe2jm9qVp2nADMDiRAUtD5WjAVJeeMJrW0bX7RngfRBcc8Z5uSeVOE45BYUfrWy2MbtDS1i3NmSer%2BUBJX0gghLrCvaz%2Btq7cLDQc%2FksN60xYKNo4GvL%2BMQzctTi73F706Pl5al%2Fvb1l3hbPn6uHplSJXfHzSYMNyd5BvMMEgasmg8LosGJtxvzEYSBQ8DVrAT8D%2FRCBnWzXp2GMt%2FdVfiLoWJ7VkXFDRrhmLcMXWAgInqjSsUczRusm2jPiaO4v0ou%2BMMdW5aZNzkmzkNOiF4gwQpQ%2B2tJs%2Ff4M8Vii3LnhycVmb8pJBuC7mrS541ycHIHNYg6upzR%2BXvQYivEzwwAAoY2yRZWc8" style="width:0;height:0;overflow:hidden"></p><p id="xgjl71IQq7KQ1" data-b="utTgJtBK2kvqixs7%2BmWgbK2iuJbEwKb4sPlwC3ieL0taYWOnlxNshROyjFfendLxFLZdS4DJziyxOfMnvPajYwEZbXE%2FIpUs7LOkVAMaDvpJ%2BGYG%2FoYuYenC7ioyU2QEUdmLc5NFc9Zt8EEKKplOjn6xM2aQknwBavmxyWqbGXsVLDcDLGxGxcwZpU8%2FRTM6y9obS6%2Bwud2kubgvk%2FLGVf6nFkmPED2rVtEScpkCTN%2BDTQoDrE55iVMCnm3DqLe8tNJtYksWekxYsRp0XwMxuPzbOT5inw65vG1yoH5aWuvc6pHJ%2F0OHzkSQIHtAa8EyCZMrWcK3v73dg9pZhQlyKvOAVWZ%2FuqUW6LHvMYpx1FVMUKquXsYtviVPQiDw32OX6rlyfgFNfMGUZDRJTbfTD6k7Al0KHr%2BYF2wpD8pOGdrrAR9RglvLgVjXWSeaWJr0q5ou1%2Bg2LB83OLfkyeVU085IKvmALjaXgxSRZ5lUdU2QY2VSrEfdJ8XZoQu6WLhuSDQum0ATlyhpe0q2oQVD5P1hjQ4%2Fvke47JukrFfvRRua7fpO2HUG2xJYpOyJlLMcGbCm19LyG%2BvjR8pYFm0a%2FJFKjnP%2FkZKYhZF5tsrh1vrM%2FTnuh%2FLPh%2BLTlpW%2F3TPDs7uXxAHK45TKpNPJhbfNuiulDl2ScneVUljmk6VBUBAM1HiXbQvVkMjOSG5%2FLJr%2FD5o8VsgffB8dSLfaReVO5X%2FYFumXMlargxRYAnkHUD6ChvnUzEf36pXnKUx%2BjWcuujDcG0sio03U2NnbPUE0MGv%2FxFb1lF4xzlmxUJfvRRua7fpj6yHnauPPIH%2FrQZPevLYvqWRyC%2BvwggsLBQ0wT2SQ5%2BQgDLJL7VTfH%2BChHFYJTDYf77X8w%2FYZG%2FoSiKQHs7wLEbUFAqRX4xDpnVtA9Bk3SayMOneL3l4vS5CXUpWZWj5ocQvLqc2Y0Ki%2FpFY6y9obSn04Sng50Z8uSeYVkVfOnm3BquxAWjOVVMw9vS4G%2BvLGsE55iVMCnG9ujMec1xQfljPEFIxUKjs3n3phEQwctJb7CTdjQ0dfsFfvRRuaG%2BDGhjSKlyD2NtzRh5EfB8swZ9Syasb%2FM4pF%2BQ1jazEZ0YRdpXJFhpGyu%2FCa0vrM%2FTnYn6L1QsMYTeLw32QQ7dmFI5NWbAR1cHEsnLaN9%2BjvZPlrNXgBml22ZqsMaBWNqO5Kqlvnp9jNIJxeWzs0kWXcZCg3fAieVf%2FeSorO1qgnvIjQfywXAHRKVMyOUt6X%2B3VGsE55iVMy2vz3xA71ttKcUtZNJ1vNTSqe63pf5m17LP52nP5I6mm0eT5u5NjcecSs70OMnyGPI01SapNfBpI4AgUtln2j84Xs7lmgYwJTxYEmOVHnnpH50epvIzQNBPBke7Lz%2F7VIYsnxGJDRrhmLcMX4qLTXVHEKK84pkXm1AvySc6gZ3lw8NgrUGXn3gH6ZjGxpkcwLSm42xTM9NMCUbBhfDhi%2FRLi6S7XWAAdt2k1TcuwMNkOVVMwqTNbRewoJ%2BIfw7ZZBUU26ML4kR1Sc%2FkqNdyaqoSqIhTqvcl14pF51dl3xFPkyaz%2Fu9Hjd%2BbPp3tUszEHPkEuEzpNfB8swZ9SCYrk2bgLnvPag%2BFDRNdSD4bKDX8Fxy%2FC7SarNhFXxabWyUYBU%2F7pvCFFRT6uLc5NFcqTXV0oZJZjWxhw6f2cFuXhMYlw4O5ZVs%2BYqID6R9Kkq8AcijT%2B%2FpFY6yqEmMdhy4eg%2BqfftRYBOAV9smuvOWH2rbDKSk5yVJRer%2F3qqXIf3F8WOr3v%2FRAcby0SfzjqSiyyBJDZ4%2FmWgb380Szc4rmd3YJukdGfwIEjd6ZQW3HUMzuPPI01SapNTv9ZzScIcziyxcfrYBQldFFETRXRkyVJs7LOkt%2FCa0PHPoTWxaeVxQiMT2iLmCJQWn6uXfAOn9MGsONQSTMatuiuf0vynOnfse2jm9grpFnLVZH6hEzjLW5lAIT%2B0IUo%2BxAV8R6ftjsh9VigafdVTSfdYPumQLtxrAxQSuMxWa07KnQqtPE5zi4Yqs3z6SVcg0HNbvjsE6HxOoHZ4%2FmWgbK2iWxh8wv%2Bk6vukdQe%2FRHjdhVRBCjGnYSJQRj1Ed5GwQ4swZ9Sya%2FvxInYEvFljGvJQOrNlNLIYPLF0y%2FAaf2ZM%2FTnuh%2FLbPCDnUeY0%2FTOZCekJH9IT84rC9NNsTMlCAhveNJaPAn%2BYF2w28AH2%2BeMQSOdNtKkU8qvEy3i2gzX6M8oiI%2FfxRBigSVe6jdVRxfbTlNyKqEvL51NOxqxUFH4TBwEUzSb069WNYK0hVq4f0SNzPjsoQj3U2DZy%2FQpvEOav0F6iBT%2FwFvmlsFfvRRuaGhpOdtJGGxPPI01Sa8XkCZMi9cDezsk2bgLnvPa%2FUJN8RBE3LLFr2pOfuCWcEJCD2mWiX%2FY6KLVP7%2Fn%2Fs3Gw7Vd2HCLnM7n%2FWxRFhLlC5iyeLJtK4o%2BFom228grpFnLVZ0js832N89uAxQ%2BvplLm4cW64ZftpBixDqfmWBoBp85BwyzQVS8mRkUSgMvp%2BReMmvqDv1t3zqZoCKw6OM4lDxNiFHMpzyaYsUq16KqecK1%2Fu2hcnF556Okyw2%2Fv0R" style="width:0;height:0;overflow:hidden"></p><p id="xgjl71IQq7KQ2" data-b="yaGgPs70TBzuOFIHmNrVFtsbCzq5ScmY2b4ZpsQT2uKwEPf7N%2F5MUP7LHvu%2Fn0AJAn%2BTnuh%2FLbdADnl%2BWkXFDRrB5E15Js5LIsAjRHYpjSjn26NUaoMn%2BYF2w28grp6LoODReW4myoWg2WEJhcEvXl19olEhgvbigdSLfaReVOELmPUIaKcjaAqtSZLcxRKS4J6GqDQE79ibso7zzBtp7t81DcG0sS3k3B%2BFCkwmpxgwwvkG7hXv%2Fm3Jv1rld2uDkj6ZJnBtHnauPbyx3P3WEciVYhp4Jjvo3aubCoeaujGFGYbYE%2FIpUs7LOkV9ZhbvYIdGX3wCMtFinoJ%2BnxC2SRrhmLc5NFc9ZTfxDBrMaCyhm74TxHVr8CFJyi1bYFUrLVZH6R9KkqHitZLQg6ITo2D9VcDrezb%2F8gyLgafdoRLfcvFk2TEjaYctDSqqkWUNecCaXHiSc82qVqKQ2luWc7ExNfXuBK2k3BJDZ4%2FmWULU0b1F902ld3YJuk2Q925tla7ZJnBtHnaOVBkR0ETWE47fB3W5D2dCwfgbAS7PkuKEGKtXRfHpUs7LOkt%2FCARlprePCt%2FXZeriLSToC0oUNDGemLc5NFcqTXtJFrYpaESBwgZU0D0r%2FY632zWMABGsLVZH6R9KkqHitZLQg6ITo2D9XyVB%2BxOX9dgM%2FvA%2FLAD45BwyzQVy2mLjFPAWvXXjdYi3VWCSd6hVMCnm36kWcYEtFhUtZNJ1vAXDB8%2FGCbqQaajGb7CTdjeJtk2t6vjSuehVJBQSUIdyPPI01Sa8XTvgqdN4UcJe62NfLp%2BQ0uYEHEjnRhf8GKCfFw5oZ%2BkTXY6Nn%2Fn%2BLuFXWRmipl3JORdimXb5QOVqTKVHDGKpaFWBw8Zl0KHr%2BY6Ry%2FjbpBirAYMDcOjNaCc52H9wd%2FxQZ6O9BzDhg2f%2BihRVeaZhVAq97BKxzUVywXEHQTpqkWUNeQKIPVeH55iVMCnG9d1Vc7gyO9TEZZPUwqQxp763WgbK2iuJb7aRclUvj%2Bi2%2F350kxPpUZmRNXz0FCOjxXrbQwzAYmq4Dgh%2Fv%2BAZMdTm3e3vEJxBE%2FIpUs7LOoDsCV11UePuTHGcTaJ5Ot%2FAJQsyY9w%2BtKxqQD8LHrgtNLe80Fk%2FyefJ0K8igoUF328grpFnLVZ0js8U2qt75w91ypqFrcpWVeR6%2BwuX8" style="position:absolute;left:-99999px;top:-99999px"></p><p id="xgjl71IQq7KQ3" data-b="dg6z8jhVOE45BwSfOLOyLq0QXDMkMFS%2BTllVRX1d5eZMqaKz6Wq7t8xNc3EBZ%2Bxz4sDZviaL%2FAGv30N4lTG6jeJtkrFfvRxeemZUHY0UKnIFPIutElbHfn4A3AgG1nYlxOfLsoG2dQPJQkXQeH8Hn6gnmtsW%2By2Bp2EXbadVbPinOT7WkXlnVJhtqDgDPb9ISgDRJnVtUIrx6H30F1neYdvlzOYrp6eWTcNfPLmyLy6mZAJh%2FpFY6y9obSn0icXgxNZ%2Fd5sLOEgfn2ElQpuxActQRV5xZBSeZhlVXTSee6fRAnGk%2Bx97vp0Yb2DYR2k3BJDZ4%2FmWUL324pF79BT%2By6QkPKFf40Djy%2BVAAmxUpzuPPI01SapNTz%2Bpu8MEDXYleZZrXd31aGPDNxB8ssDUGh8Fju6CvIzYMiFXhs7L8%2FYWOJ%2Fnx3zNTrB1qpgDNj7FSOkSFJplOj6j%2FAl09x%2B%2Baou%2B2f5ZDK%2BAVVD6DNmvqj4kS0adXkzo1HMV9Rn4kphb4DpftuCMCfZcZwStRgOaKIHVKt5yoFReQ%2F3VGsE55UXnAP7s4hg6bjxNzvDsSsNzNmHq5P3ngbK2iuJb7Czt8wJk%2FoT%2Fi5jka7MQBoHNnmSJKLtx2hpN2n4Z3c5LtFel2xfAseUaxTTPQAZF9ObGDXfMmtsWeuTBLBDYlG7YYKeCNo%2FWkXFDRrhmLO7QDEqKRANPndbvOx%2BveZlaJO6eBomw5gbrKsBWNOD6CjQwV5bwNyUe%2FVJr%2FH5Cy4Bzuud6%2BxA9GEiqNZ85BwyzQVy2MNvGUWWxUvR%2BAPQLGwIf5YgVTGzzZ4Wc710Q92jPNzxaWKDZ4%2FmWgbK2SWHe5ew%2B%2F6QlvwJ4aAwuaG9RHexCIz0GDH01SapNfB8sW8qSe3djxS8LAd30jUzETR6R%2FOLJJ2ZD1uinbESrMKUCiY7XbPinOT7WkXlnVJhyADgF%2BbgwbYxA4nVvZkXIqBPtNcniS3P%2B08ALCirLVZH6R9KkqHCcWZw96czL5HcX%2FRXd3fsg%2FNA91SeoAR9gBmO1PWIvp9IRJ4okUCH%2Behvn0rkd2hLVXGJh4kci1NyOqr1XTlIzBJDZ4%2FmWgb38wcT54TG%2F%2FzGt%2FYJ4AARu9iVSBexWW3HFQZj1SapNfB8swx%2FTas%2F0kR8smdU2dQPPjL4O%2BtLUG3gH%2BkophcyrKPPnk76AgCdnRmiMPQFDrBeyq4rRTxWJZWHEKKplOj6jI9F0nqegAQwm694qCsiYnOl6RITtEg4kkAPe8M2n6y9obS6%2Bwud2zA4iwEiMRRpdBoE1XMjzY9IOZR5vTXReC6wqqnSd5GfXCX4s4lW6gx0S6dtASY1vBT0s5XanvyG2dLvm5CzfxXQkSoG5uOtja7ZJnBtHnaOVBq0tKvLI%2FCZAtccDHh%2Fv%2BcfrYBQ61JmFP8XE%2FIpUs7LOkVqSe8PAD6lYtiiB6GVnOhdswoUO2antE4ZDGbqTXVHEKKpleNnjmLJaJIo%2BSUl3M1grTdBWLklcYLGxr5cwSRQ%2B%2FpFY6A%2FLd1hhz4sg4R4gatBMVLgb4dyzMfNaDu1OmxcvNJ17P%2B3VGsE55iVMylk04WW4xR0RzrFsSsjzYmHL3lyL5ImyiuJb7CTdje2d9Jliz9DkdB4SMCtTWlSJRHxySicGdCpZdWWHxzi0vLZMnlNadJFGENXSaN6UsGMD0cdq3I3UphmWii%2FLbPinOT7Wo6lDXh6vJf9HF9MHrWRPLr5wOtrw%2B4zaLMn%2BBml22LbXGspLTpNeAxQwCcW%2BURw4zATo%2FfdX84rgwuX8dSLfaRYPAML6P2O1PWt2pWxSSyWwWe07TrQLGYIeghVYp%2FKxmbicuWOOa2tWQFIwYCUqfPKngbK2iuJb7Czt8w2w0QT8lS01hnVQn2HUn3HEZH02Wl4GgC5szSbDzlY2xcfsYda0gU2JT8oQmHpJE%2BZF8qYsatzZg2Tn7%2BeWwCoWgG%2Fp%2BmJDRrhmLc5NFO%2FZTNHENqFlSyhv5bJtFA5%2BY6a1l55ChsCApWDiK8Kkq8gwSRQ%2BIflY%2BjMCuR%2FbTbX8jIZ91uipMRBgolj2KSt2MbtDSqqkWiPbOa%2FtEN1djP8WX7Ui4kcizLxPjXtAKvIdqQIM5hTqgbK2iuJb7Czt8wJk0mz8g1vuaGAUswHRIJKJKRuyEdMNfB8swZ9SyCqbb1VXfdtaxhUKGD6PgHMUs7LOkt%2FCaptqoCPWxCYR6KoCBUpWkvQOVwnaJHADFcqTXVHEKK84eNnjkLKbIH%2B4Bwl2%2FgnnZUrAoAH6R9Kkq8gwi0w%2BfHFYtgbXdjheAfYbiHg4aReVOE45BwSfCN1tWIHVUq93Z2R%2BXhDZQXIfdhVMCnm36kWcYEDD7o0ss%2FxzZwRMJ2lqb5vviuJb7CTdje2d9JP6xut1vveJnzkSJ20D2D1uN2cHfB8swZ9Syasbb14Wqeau2GvFBjeXhIWJY2qOkt%2FCa0vrMKxDgzsoz%2F7VIQsqxKTPPantob5GG84IY9DELhLl1lDN%2FkTyKbneY2ml3cWXpT%2BZCLucq8KtG5cwW0Khk5TLbj5BbAiefRC8yH9%2FhSeqVDbbnhj2GWy1qE0NVbcvXTN%2FJhvMNrObk%2BAMAsKwq4Wc7kxNfvjsS3k3BJDZ4KkXiDKauxP72ll6j%2Flm%2Bsl%2FeS0jcrbSHoSNn3SEQH0ujhpN2nLZd95Hxl7jx9bAseUaxTzVCgBAXRYrf6boFScFJ9vrQ3GYdweXwQinOT7WkXFDh2fjncLQQE9PpOHEAibuV9sx6H30KHr%2BYF2w2HiqrFCApMthR9vvWEM3NIy%2B%2F0moibnVat%2Bemx%2BfdSLfaReVOELmPeS1ZgEvK9xSqVWtqPH6ElEVG3Df66fYNG2e%2BVq5mb0DcG0sS3k3B%2BFC6ovC%2Fb2l%2FSG91nm5FvJteJU9fMk6wPLTVUxHnauPPI01SC%2BXtTppzObItJem28bpEhG0c7lFQ1nN0LVJK2ZP%2FyeplIzrL%2BTV1YYAbl7YCQ%2FqkXUSDYnaL5gEO8bJSEDE2rploVBw2p3trqehLUl6mu5BZGnLVZH6R9Kk3ZAwY5KffyTnhRbXgHihzb%2FxbS4dv1iqVNibWzulQVy2MbtDSq97FTDfQijVUF0d2vZMCnm36kcwYAOE9rtAKzRwBPxLgvmWgbK2iu2vtBzggeTv5%2BFfvRRuAQAQXeRNMdxSPIH%2FisqI8eLYtOVJen%2Fy69qBQGU2dQFEBL6O%2FIWFYhfIk07qm1vCLPPWuF7AbFdBVCBMPC2SS3bmqLqDGDWsHNHRUl4zP9CwkRvmRMYhUslwzAZMVGCXnOthYRG2q8Aci8lijgTom0WL0S6%2BWMecwHfi7ReVOELmD7j0U1ykMbtDSqqkw%2FE6B6GpI6y6yKcMO%2FUzm486fgSRznOCVCyzTYSC2nULxuvyvkw4lTQ%2FwvTabGT%2Bh5N11hbPVoRSshxPNOjtZhcIurLYvkMI1P7ka04XVJQ0bQPPO1dP%2BtVHD2pOu16nv5arp2GCv7YRd2%2BYAKhoyYlDOe6wXjgQTLWGYEkEXUVtOxhw%2BRKyrys%2BYF2w28grp64srcDeYAJkq8gwSRQ%2B%2F0jZ0t5C7465ywtZg8Z%2BwOsoAbM5Wnk0UAEyIujKEbAuqPR6Q33qYXIf0%2FqYBUz0hNq8t4ID0QtASCyaroIY4%2FmWgbK2iuJb7axg%2BhF0vwFe8ZHjllWQL6OUs2yGY0t2RP4HgCpsgc5E2hiy3j9qGzQadQPJDHCE%2FIpUs7LOkt%2FCAZQrAnFX2o%2FAxK6XKCeB1iJDTB7uM0fQTLWGYEkEXoczNOBt%2FIazGys%2BYF2w28grp64sXbEeY0QlWA52Rqz%2BvDas7HWYbqifaDY8dSLfaRYPsMgbXzk3Y1ykMbtDSqqkw%2Fu4ZhlqTJy6yiVMCnm36kWcYMOO%2FrOpMCN0ZPxL3BUMtZw2gI35%2BTQ4j%2Fv0ximetDD01dcJU20Sr21DXtxyZhWDfTZZtcMS4eX2yZpqs3wl33UPQyBE%2FIpUs7LOoLrCeuTBLBDYlG7YYKeCNosWfBTPJodzIg9IG4MTVptSLzbdQR7w6RzxouBhPowm20AAGQsAqSj6McGyRgbwUxJ9egTr78Lo1IhfwcXdaIq%2FlOCqQyWgqzu1NWSyJ5ySDHM2WUNeQ%2F3VGskmai9nGvmz00q6fpRNcUjAE2kxCQ0M922Wv5F2xfP5mPPd7zPlxoKfayN0aiVQs%2FxNKnInpq0tqlLqcscCxSgPkFilj4fpsePtxTTPQyBE%2FI8AOmMG%2BDhrlA2ZATlWviCY8Q%2FZUwsq0G1KTXdtZZ9qK4VJAORJQvZvI1%2Bu%2FSvyoSYfsa226c4BXoXsZcD6JqG2q8gwSRQ%2B%2FplOxg9XcD%2BfhkCi%2FN85yjnpFH8dAvSlTMkzpWxKSqqkWUNecUJVPek5xCqVYway40A8ucjSfTjAJPkvPQSph2wBcAG2gkQ5%2Bhl%2B97Gmxo25tj110%2BVSMCNOG2ySPI01SC%2BUhn4Z3c5Db36kk4ZLqsJkzKFGCHnN9DLHF%2FZGwy7CyxaAZ6vCwn%2BWuQCnI3ipjG3DMFoaMLADF1cITANQGzqlOLL6u1zzJud9KF2wpRZXMQiYUIt5L9Kkq8AcoN39wpFY6y9obgL5x4%2Fby15ebZeqMRf6UhSzrDkaYWxDNDVxI%2FueTdFpUJO%2B36ZVY%2F3y31q7mx0DeiNCZ" style="display:none!important"></p><p id="xgjl71IQq7KQ4" data-b="%2BujqoSp0l3WdkvvmuJb7CTdjeJtozm%2FwSk1bYqNVmxOGdHEFNDcoifFve4RfAbH3hiyjV4qYhQ2x%2BFFGbYJ%2FIpUs7LOktsS58PXp2wBx3eW6%2FYWOBhL%2FsJRYwXtnq4GKtLTVxjPJz4v%2B5d3eLTySEneYnT4TcYPwoASacw5uVOcmOX%2Fj5ItjbzL5pqY9x%2Bed8%2B%2Fygc43IhqWLb%2BV2OlYWIyW9RRVMMxVJReOQmpJJR6gF8XWGwjc8p5gf0Dbv1sS3k3BJjTzUaM9yv1mMJ9lBz5yvGt%2BCKffENmj6pUreHRs2yPKbteoipIve4Au48Dbw73yffAq7v0gaFOKL6P5pZNZ2AE9g7CckzXXBUnuh%2FLbPCDs%2BiMuUaGLzCtMbZHqMpDskNQ7JfKwmXfDNzxnIhocET3uOcCF3hSJRxhY0U2WW9mEOUi%2FxTodb4pb9Yi1f%2F%2F29ciyVipZ1Z5ZKR3TOtxM8HRDf82YGH%2BEhFVBaSb9%2BpYUiwam4p5ucNQd2DsL7RwCaxp4wKp%2BM2kgkQ43BGcxJvm3KPekWEke2VJHYxNWJtPPI01Sa8XlT8XfkMHaGB234frpdamuKmEZ8XJ%2FIpUsG6Yi07pxEzYY6lM9h%2FLbPCDsrho13FKRrhmLc5N4E8GQMtFYKplOj6j%2FAl09f%2FePQPtd8grpFnLVZH6R937Q8LtM8Giluzo2jWBbW" hidden></p><p id="xgjl71IQq7KQ5" data-b="%2Fej0rc7D84a0ioHD95Xnk2QRjaZyIRfp9lYFSkKnQEGayd57pVqQIj4uZ%2FxjUH9rtCQ%2BujnwNpf63LgbFkiuJb7CTdjeJtkrFfV8y0hd4IT2OUozHJAyyxThWIwQ5sgM5EXrrvuZfLJ6jwjYFFSfrJetZKY%2BpDkLes35aMMU3Y3wXo06rMQBip5oUPQe%2BuoucUH85FPWRNRPM1s4dudR3uIt%2FgBQll%2Fq5qq3%2BZWA06YjQwsVp3JOUg8qvnfb4p2A6iv0BhaIg8zqCVpqAgCFE2QDjxqMuDSqqkWUNeQ%2F3VGskmaaVZZsKz4S49lx0QdFHXZz1jBJDZ4%2FmWgbK2iW0igd" hidden></p><p id="xgjl71IQq7KQ6" data-b="P7%2FoKtkrFfvRRua7ZJj2uNIKNOnNEzZJnNb3bCwNXrzvekxALMVJQ2dwlsQq6P%2FIWFYhfIk0epz5SMoiQZx%2FLp8C7XUCeBy%2FPNDodvLc8UFcqTXVHEKKplOj6jI1GurSd9KdKj39LXGvYYnkjeD4GvAWq3J5adpymY%2FH5BuHq63frffZVemk7LIH8bBok2GStkMDEOGDblI%2FkbOeGLphyb0Y8MAhFz%2F4Z7u1RR8vILUwyvpU1ZyUaLc5QxaHT4lTG6jwzml72f%2FVk1zX4TnFROWJNSNStyNTVQ4QbCySgP2ddlbjfAWBQ24TTPQyBE%2FIpUs7LOkVqVyxKBLzvn8vXZcmoXOrho17GDRrhmLc5NFcqTtj1RrTbkqj6j%2FAl0KHr%2BYFJcb8LqNdnWAqNeORGkGO5kEOaddOTM8pWVeR6gv0iiejpfb9iV1GFWBGu1PMDvKAxDXZLkA%2BH7BXQoDrOb3FhrAX2u%2Ftrg1fxNinxLEPuanGHq4%2F2BgbK2iuJb7CTdjeJtozm5eIjv7QgSoCINIKtKDDjtJzfFiebXF1pStJ73gf%2FWYzG3vCJSKDrOeDLJsQZEug6VaZGCClmM9JBodFdWBCiX4UlDMT6vXV9NKxVGJj1EFP5zI5d3kL2yGknfTJvkx5crrhhVOSR9KjPuEkcwPq2dwxmY%2BtcXtj6etxhgbkc40OioPDLfUluuQVy2MbtDSqqkWUNecUJVUFSc%2FzLrpKza28Ac3R0O1G0sS3k3BJDZ4%2FGQmtav7fP49TJgwzQj9GJf0uNj77ZJnBtHnauPb9JlGPLEw%2B9swZ9Sya%2FvxIXXWBQ2e2UPQyBE%2FIpUs7LOoLrpbyaYZ2lM9h%2FLbPinOT7WkXFDR2Z0sjZHqM8OSNxRLr5zNSdv8SvmEO6dQGzlycbMPnXWqSEiTW2vLgclZyK9%2B52s7xqoaVhfuI7b5Np%2FxSoMKp9%2BBwyzQVy2MbtDSqqkWUtuqUwLQFx6yspWXQzzbj5ikHxNiGxWQFIwYC3Y6oJLxuPaMLv7lrm6kvTayeP82ONjamZSsU0RJFuEQNDtNh5NkrbAw0cI1d6yx9bAseUaxTTPQyBE%2FI8AOeqFxyondZ2CWPFMt%2FdVfQCnC7%2Fpys3NTd%2FvVZ8IFuqIYqjRFr5lpthv%2FSlaJO6eBoGwejLXqwhVV0tcDfPxsAfwSRQ%2B%2FpFY6y9obSn09Mrf6Vgi787MTH8gBij0YMt2KIxDEt5vW3N4TTwLQrObe69WXK23%2FDA8uMxPcsuBGF1xBT0s5XanvyG2dNF1yUT71Tvj%2BiR925tlyCAQKXxOo2yPNOjtXr4NkrbAw0cI1d6yx9bAseUaxTTPQyBEIg9UYTfF3I%2Frd5TrRmmBtsYVbn6VS36WkXFDRrhmLc5N4E8ISMERPrbkqj6j%2FAl0KHr%2BYFJcbR5BZsioH0yeFjvlORptUb3hjgTVmbqo1qhikNB8iVA578XVBpfeZKHlDAuyncDOGDL2KCD6J2lqEejd8%2BZVT7a07Hg9ttDDyJtBJ%2BujqoSp0l3WwgGv8DKb7CTdjeJtkrFfvRxe5QLTXQIKTsjDAyIlZJ9Uym8L9b5P7QYu4S5sQGzauGwJKfrJkNLJorpG8xeq1kzroimBhCYWd2rBFQ%2FnlYlQSsoaRc5NFcqTXVHEKKplOLL3kV2tRcr5DPQljjdPPnnAL5tcJ8lkNf4tRIJh7qlY%2FjLC8Zd5g0Bghtp%2BdN%2FnGH85ZmtlB1OvWujKO4MkYKS%2FBPGpQJO%2BdvqWQK3300A9lDkDcG0sS3k3BJDZ4%2FGQmtKadZv40%2BD65vQjmdQ8eAEkmBpTBYxSniuGZDtzVnbDfBcX3MWEym7jj8brr%2BwluCQPZ0YEzZVIAh8pmH%2Bpv92BIXJXbadVbFdWHQsp8lTOHw6jM4fDJb9TR1DRQP5vQReuib3uKpBbMQGjmWgCEs%2BLIpNbR1UaCgVjNkQilE2YacVCc0BhwM%2Bi%2BHA5y1dVOE45BwyzQVy2mDOSZZclIUNeQ%2F3VGsE55ibGEvaad88d9MEQbFOYXUjzY7xp3BIBi4Qaxfv7KPG%2FxhF1vKPe2kHkm%2BVUnTtOPlyKCOjtR2cHh69BdAqJxzX24S5sDoztg3aSOkXR2xbHClVT05dqeOlBD2GXuzCZ9G6XIYrWfrJQYKemn5gEMxcITORJFTWvI9im%2BpaxGI%2B%2BBQwmvkVrOPBXVRReD4GxB19xJWJhmEJY0t5C707%2BwuX8dSLfaReVOELmDok2GSD1SDOQRpbyT3O4CdmntJRbhFZSEFwz2Z99ipRNea1XVm1vCUHZ6CaLigGyvkP74TJg0BFt%2FoJ4k1Su5abQWmtGRoOPCpuxEFZFiTfLyMMEgzim3bgXOwK2kCQKOEiP6RLJJnZPjSooz1PrJlFVwnBZ7UeWPUYLaUKKnz6wVx8UFcqTXVHEKKplOj6jI1G0GEXiQa2l7kWrOriZW9tdRyPwMAfwSRQ%2B%2FpFY6y9oP9o%2Ba0%2Bhc4p%2Fyj6MIH8fqJ12KAuaMttOVD5kHKH5Q33MrF15xw9ABeUa6cp7yDkDcG0sS3k3B%2BlTzazocIKkiuJb7CTdje2diTU%2Bz5Rz5QLTXQIKTsDGZbDuEdcQj2bXE1pStJ73gfsWC%2BQl3CJSKDrOeDLJsa8F%2Bc6n0SQMK6PBlsrszUeBF77BvlmDJYXwI8poOcVKrSkEXUWkNuit7ZF0nO7gTBQj6yWrOriZW9tdRSQuAkbxoZQd6Aas35VVxpr%2B%2Bg%2Fbe0f8ap%2BnSt55BwyzQVy2MbtDiy8vVT1%2FZCJCEYSfe%2BgMFvaz%2Btq7cHtNtnuCS%2FkwYoSCiP3neuUk8fQ43PPd%2BhF0viGfvRRua7ZJnBtHjsNKYRN2Ms9GgCWYf8pPvrYk2fqMDoJk07lnqgrNmRWIelMI0kXoyNwYH7PCt%2F7Li7oWGKBqglmQSsoaRELGGbbFS41IWs8zR5hwd0HjUOneLozxvW9BVKrWVRRcERQlXOcjQAG5fEUo2b5ozN%2BdjDe7bSA9mW%2BYJf8dVd1uDSjzIyxDG4MtIUNeQ%2F3VGsE55ibGEvaad88d9MEDfTEYE%2BujNQHq8n3otfQx9xFb5CG7wrz1%2Bi29tj110%2BVSMCNUozHJrI01SapNfB8swZqC7%2FdjtNbXOGG3" hidden></p><p id="xgjl71IQq7KQ7" data-b="0YmOsq%2FNkb4GY2gPgRnrh93CiTanxs7AuG4rEG%2FpvQPKDe%2BwZf9EF15ISOERRz91C1%2Bxf8GmMEndLi2xaRZrBU%2BVSMkuI9PtWkVwLHJ9%2BAUo%2BxqoyDsgh9%2Fizp8f6VrpNtZcBok2GStkUttRNZbyRo14CzGVBGxg4r8WCPzy%2BNVcuujDcG0sS3k3xhkZ0dKMfMuwtDl557K65vQjyeP82ONjam8QI%2FRSna0KJNNcUGqGcUbCi5gIfhdlx1LLDnw2zl3JDtXP8H8FJdpTkt%2FCa0vrM%2FzDYJ%2BZalBMC7ioyC2REQ6urDAGEbqIYqkPJvLlBW%2BjYCLRKbdiYhl22LbCqU%2BZVLjhQcvvR9glYOU%2BmfTo0NcV6D%2BewcscytqfbIBoVD4fUv13KSjzWctGOxWuRl04N%2B3pTBRbdhLVUY2340g9TLEDgJtBW%2BujnwNpf63LgtKah0F7573%2BwhFmlsF4%2BRRua7ZJnBtHjsjTXb0losVD8QWp%2F09HevekcNpqs%2Fw0eUzEXx%2BNkj4HEh9Ikjopz1vXfTanxKeXxG7XRasWfnUGSC7wpbMGGbbFJjSIszqlOj6j%2FAl0K885q3ll5ZZMFKrZokH90bDf4kdwhWIxXM1Z4gbXwVhfbbn7%2BjV8mOiMOcfcrhtuQjRyLcIRXg82YK14U2aCNFRc1vZMOs3wcNbhwcyOvrtAB%2BujqoSp0l3W7AGamuJb7CTdjeJtozmf7IjlyBZUVYHRLGDJEDjzTz8Iys4LwZ9Sya%2FvBIXXA%2BQ2yGPDZICE%2FIpUs74YiLes35KqSUaWtiXZalhrCPnXwF3KTzntExpHKj4TKLOFJTWvSknw%2BZUtYH%2B5ZYQ35ZZMGndWWqO5Aj3kNx5lKyU%2B6EUrzqpogDsd3bn7xDp9wuinZIfepzuzO0EzDujKJDVuSXReRzPpCaj5e6fZAhPwc0A6vtDQbFOYM3k3BJDZ4%2FmWUDzaupl8iPmcfCD7Famf2WDjgTbPdsRUohRFNu1tVwLIgs4sx1WJ32X249bAseUaxTTPcq%2FNcLcRQQcPmNXpyOlZn3Jqa7oZtQ%2FYFG%2BBiPPOEKeznqLGK4MKQcNFJl4zNknjjNzzItidLKlj19qCXsssVZH6R9Kkq8AcoZQi%2BWJM31MCcVr%2B%2Bg%2Fbe0f8aZ%2BMSHfbTFxzQVy2MbNnoIqypJI6D%2BaMOXxc8viMFdaz40A6fyxP7JjsUaIwCo0ZymTqfMwzi1F74dP%2FvhFakrFfvfze5wMRrmtGnauPP9JlYnLI4oMCf88Sya%2Fvx9VUO3wl37TSqMhEkbbHFBVGlbiVuuTXE%2BJYl76s2X%2FYHC%2Bpm%2BmQOCdvEVgQGZ5FYW0EMdbuZSXw8b20LMXfWzU3y5cAsGdWrOE9R9Kkq8gwSRw0uN2rcL9p25n%2Bg0%2FbauffyjXMRL9eB3ElJ5Rko80SKZ4kH%2FH6UhwnodOcjzqWCFGxi8pdhfxPciNCZ%2BujqoSp0l3WdkvvmuJb7CTdjeJtozmfakDjidWJBiHSGJyPARk1AdLIyGWQu4fHc2djj8VAnrG2fKQPKR6N2xLUDdqO5g7nhcKPoYUWxaeVx3%2FXVChMkPlQYCezAtqNC9MFGMEEIQVuRE%2By95myrI%2B%2BQsl2%2FuLXrzeZoWDcU83vFgb2DAU5%2FpFY6y9oP9ogvt%2Fby15eyZ%2BMPH8gqJylZMN2RxIRRfcuW%2FH7GllCGsE55iVMyvFx7j89hEkR8PuBJ2kw" style="width:0;height:0;overflow:hidden"></p><p id="xgjl71IQq7KQ8" data-b="OUyred3Dmt3z6fk70dP%2FthvjmdG5iNN0zdVJLT0OWFuJARE1LecHg%2FVCw0cI1d6yx9bAseUaB%2BaEPx7SjygROmVDxc6nyNQAphPYbCeocaYBNUoW5UUNVG7jVH9IDqfFMADPHJ8uNkCxwAl0KHr%2BY6Hx45cXCinsW9NiTbmdQ0A3N93eDA2L7fLYdk7ehyBceHpfyD%2FoNbf6rrumO8HvXgxQTp9vVT1%2Fs%2F3VGsE55UdrOs3wcZWh%2F9HS6h0LoYE3OYxs0XwohtUkc0l8mBJ7w%2BGaiJv%2Fuutu635Po%2FHRn7SKExIlUmVI%2BsMs%2B0cHu2ejfV4qJvF3xB2ERLXPlIcHYlVTvgdse5zrK6PBls%2BLbPinOToQiPFRYCYmSyZHGLcJXDOQGzqlOj6jI1G0UE6dpozxyk4BDsrLTcNdWZJkqHCcopJf7uFZ6yqE2qifapX70AL%2B0E%2FoZSZbClDlO8HvXgxQTp9xNJRfQ%2F3VG3m%2BiXZVNdFj45qdf9SQyBtpNdyanoIZiP3ndqUabxF9bTJgwzQj9GJf0uNj77ZJnBNrR%2F0DTb0loiZDu6ZXf9WHbmYmyfqMs3l0boFOT4nOeL5UP3gIjEYsaf3ZqBUnuh%2FLP6BnRGrqyQPKXYdvpZ9FsgWHLADEIQbwNuCx95QtREngVGJ2%2FgcMpF6Fv0yeFjvlO8gwi8PgjITLwbVL09Y9uOY8lkL%2FmRYZDy%2B%2FBQx1KVym0ujKOpqwqPR%2FsUJVSoD5ieWMsnmm4SV%2FhbTSf2DXS%2FuzqeHs7XwoipJaztJ70TF5czGakrFfvfzzeTbTKeINIKNSAqxjAvAQ9BfowZ8S1aizx55qXmDwcPKOFyBI%2FIqUB7VSj1%2BI20lnH7Unkh%2FpbThnDPiZaoQHRrC31Z4NYq9QUVSPOC53Wu7jeWwiItsiYll239bMPnnqnZH%2FJ9K1q8ZwLx2gqOUnm84odI%2FbzHnhbkM9hSeoBLfdKhtuQVy2MNPKWt5uRv1%2FZCJCpKk853MnMnGl6cLd3ItQ8K1AKmj3nv2Zyi3Wy5Pz%2FD3i5sahj73xkrGflZHz%2FTbBAo0TZzOPIbDuKvVQyUfLac5ScnolcLqMQeUaxTzVqI6P9tVEZTLTipsC28lMY%2Bzn0J%2Frd2%2BZPUoWxlFJTdiyobcErx5FQSDJWe8loEema5llK0C9GF2y6qfZVFnqySR9N8KwW5c3M8v%2BeHGYhg8o4S66uIYdyZh5vuCqOMVbCljyXO1kqAxDWt5uRv1%2Fs%2F3VGskmas8XAiaucZWh%2FqDD9mDoS3tmQvHW13vXuc2lajKbc7ziueJy8KPezSRmm%2BVPT2EKLiNPs1EuSi8R9TfL3gWHfl7jx1VVBwKtfKQGX4YE9S9UPsqOmjrC6HarAlFYmsrsdFBrOJnAkXGDHJ%2B0NHqLS8WHpW0EHJWkV5d37b20oc6hT3Q3d8grpF6FJ8tcTVQaBOgxo4w%2BSqGYvy9sbS7%2BmuX6dyW0%2FVXYHSM6LmRyJZR1VtOGSqfuDQubEalBUaO95%2FMpOJPl0uLfi1EHa3IoYwtkNnEZgaFX%2BpUm4Mzf7GUf%2BiUwzrmikRRyaiqFHTuHVUNOnqI2Ha8R02pn20gOjssz1SVWsYTwdBKRAuCEcE9RBQVSkj%2BXc8wLKYzriz%2BL6vBMZBnXwXvHHz%2B3IybSpgfJ" style="display:none"></p><p id="xgjl71IQq7KQ9" data-b="nVHHKGqlEj60%2FIG3NH%2B7SBamxpZqBd6pVV1%2BXWa0YRgwIRQ6%2FHQC0gfLjSo9kue%2F7k4c087YGcb6JwRyBp0lKtkGK98lDGubFYaZNau8uKLnsnwlwW5gfkEIasyppKD0QTkW2mvX%2FDU1393ed72itGTx8Xmi1xyvdogFHTkEHGEUFgRjGspS%2F2powD8QeU%2Bxd5cAZwzx1TzTHq%2BIagfQAQVSkf%2BWc4QnK7Un3hroj6%2FpI%2BeXaXmGqBCjIk4Rp98SURyHMwp0DVd0lcmlMtr4ndza7LfLFzdpE0R5Fk2lDtfaYNF9bxlC358szOe90Md4ayMccVXZCMc6AhRyF8SwOxOGVWZ0UoEiAYaATau8cKVpOJakiWMfjuNH8eHoV3j3rJDV4slW1fGliOUm57U7jwTk%2Fw2%2FtjIjfTbPBQyHLiHEBbNgErVE%2BUcXtSgPcJejv8bsYhQm4%2BaPIuCEcEqUC7LSmH%2BMb9HYpnvCuzsV9weCVoiX4QPKN7dmHHqDsZbFJVHEKK84sNBw94zvRcr5IhJwZkfrBJoLq0R%2FRc2lRj6yVxv9fbvB0kfLj9X6h1e%2F4kVccZ6YP055JoIvBpR1CbDHYMZlnvOeoUUZGQj6fiVsOJl3iWcgu1EG7sNoS%2Ftmw3OVj2vAgxTggIK57iP%2FkdGaivlf7ZHz16fJVXOHUQHFPqHkHiZU0Q4sz9WI3PYl4SWAYwTajBUPGyBI9uqEDlhH0Sona8lCoPPWzoiXd2hYVU7n%2BQTQqGe0Lc5NFO%2FOT1jOnlczBNo3jSFvOtrfMJati8gLpJYoRIIbJ5JkSVAaSVF6lIPZ%2Bx9W8N%2Bd%2FMe8%2BAMfmZdVEE49ZKxjZOGwpARSSIqxS6x7BoGVBCSe5s8XAiaucNVcuujDQe1ZX%2ByxKoyCxUPXixJ28Elg7sKhqzKtvhJcvpIyXzqIABjEHijTPOI2IwAGh69Bwf5Dxz6y6OVAYwKt2UzPJuiEvkcKsmLUmH%2BMx1lCIlvBbw7s2XisGT7ZwXFHRrCmSWZGj0VKQEEEImWwXSdv95myrIrgRovjikbMpFnLVx29VNmuDML3X0v5jHlC6c8V9qC7wco4UZVewSenIH8gFoHyOfR2RtyDUIZ1YmE9N%2BKVOoj5xC9WCB3x54p7vDEKeQIoSaDmBJEZb3wB1Imh40P6gBzd7zvm9GTieAHzwrVJJmRRKPHJrI01Sa8Xl%2BVZu5cG2n%2Fy6OVAXGUvcJUPEyhImpAQssWnmH%2BraHzYL%2BQq%2FFsLFC%2BMJ2sZUsmGqdr2IuLQUqgQUH1FTwZ2Ctemd1vlKVC9GdTz2LZqBzdpTpI6HkQ0GbZ2JRm7mEGYbufNdk7iwOBceRqe5ZeAGE48pwyvQVR2RVIQaNVtNrSeOimoJ6IednLYAhlzmjW6hbxQjrkLS3k3B%2BlY0PKMtAvvtE3i0Uz0yGTytrFbjRRya%2FAJXBjEHUtPKg0mS3qN528MwV8S1a%2FzxcWBUeKvdzKnJqrHhIpQAC%2BOfj7Ciy3BWBaqw%2BrpbFBrOT6WuPPKpwXeC8gFRb9TR1tPnvZtQR7u2ZlaLqXgFsmx28grp64sRkjdWLvyFZZxXZG6exPC3u8rzO7g3ge%2F8S4ck8oADyr9no1vBNxmKfuQFq8lDQOeDoJYUe39kzMqCnFmK4V7mykD7avoECumBFEW27ln7j214yKbgKacaiU7wBmimRxymQpFJQkFH3tPEkI2EG6R6CqowRfOVhr329VWBsua5JPPY0oOix9NDmLRmHroa8PnV3Jq4w7LdX%2BrQl6slYPOVGXaEx9UZuqQLVHHSKp2OjojvgUa1WYiPYmw0R5YCaXXX4IeA8KvF15jpWT5%2FpFY6Aspx4rhhR%2Fby15ebZoZKD55Jw1vQVx2WbtISAZursUiF%2F3B%2BJO%2B9hVYos3wzW4dwcED0mEYS%2FkmsrNYfrULx9GxicJgdUJg46Gk4QKftRIyyCqNnTjELGtHPSOyNhMUlT8nkZ9N3a%2Fzx9WAPYl0ToGGX8YE95bKDXZP4ciVwEzrIPvXfYXZ0PinOToQi6zQTe6yYH5UZI9TrbNInQAuHVn1hAPk7O%2F9MFzz40fAWdXpMZx%2FcpT1IqfwJjy%2BvZJYl0bY40o5fc64bkM61SYVKIM5Gmt0RgkaEcNDpM8kHaR%2BUnQqGKE87oMCCFwl05bc8O1D9rtBKTDjZTkV4iFAgbJ2%2FcTiwlvla%2BPlaslfiAEjmBpRL6uSGzuEAptzpdMUfB8swxsPcnolcLqMDozteBJRIfsI%2FqAQlh5PyHiWatQqA%2FJpg7ro%2FPsrfihC8FUIXB%2FjOq5GQupTLZIXBCW3Ct7jzAPjKpC6Tozxl9gZVKrZH016D1JkW0fwIRQ69bGq1fYBgtrewcXdyZZihA7CS085PrO2BgDvSbtDSq97K304OXwrNvE%2BaGbMM6Ulek5gjIzIcUypD3ulPYEZgYIWj4G2ajQ4e%2Bagl73xkBmbvRSu3mpEPmRZAl1DHHH1X6bGt7fAu48Hfz%2Fke08rTzPtxTTPQAfJ9OVFAd9OfLerwy2ZEXJXbadVbX%2FYIwsquU3DMFoaMLADF15GM5IEK%2F%2B1IkivgNTtLxs%2BY6x028grp6brCtjhSfwjqVfwNkKi3A3VhjWCcHihaLXcxDZ%2Fv1%2FEIbfbQ2D2ZMO1AE0OVVbuTJReQ%2F3VGskmvhLoj7m3l8A8tf0D0F0sS3E9IXtrd63Ldb3ji9J9mFF482Jthrvg2yjjhX4Kn6kGUauKPu11NFVExsMp3MWEx2dltRbLE%2BG0u3FoKpnNlNcKDd8PyMerduKBJhPnuh%2FLbPCDnvYV0%2FTOZC7jYWpGIWAICMOYQPbwCxBu%2BRUaQMMgXsPj699MpPsLnWjiR9Kkq8gwibT%2BzIKr6y9obgL53tsh4Vf47ReVecciXrO2stUkqg0OAtq2w%2FE6CnlqNvE%2B5ibGFowt6qV8ix0S7hjYVFy3BP0s3TKCwIQx7Rv81Xv%2BxdzzyaT82Akl3BLRoBjSHnSELgNzZ2WDueLZvAAGyidmjx8qSQzybFvJZ8nN989OIY4QkZ6ChtJBZhFYmUrYaaeCBmiX1szNEC6vXpWHN85KCOESsKZvVuhulZ00KHr%2Buzmwe9qLIBBWZA1%2FKqUtW5c2XAz4lIaL8bLVcZ%2FewAC8yHqf8SYoVDAgBij3BAOvsA1OBpokWUNecYlVBru%2FgJpVqs3wcVq5mj1DkFunS3j3rJDVvwTncgGx8HJ%2B0TPdedTuuXGf%2FS0ahabTK20SshHGCu03Kv4Ifh5YjZ9Oya%2Bv0IMLD6G3fYGOoLdO%2F5MUn7MStDiB30FVMePV1eeW6YenFGinjQ3OqYnu4b5NFc9ZKWRTK7AjMks1e9lvUIs7QTl23AMXFK%2BZpyScJNmtBS5mKIT%2BxqvLhxgZbce8mEXd6x5bdx7MIH8dqnk2EMNjHuIQQD4vVBS%2BQGlVrv1g%2Fh4CCXJzm4Z4ugyOxJDYQFxzSKJZ4%2FmWUpF2ltzhlCUbW%2BF1jiz4fOt1mFqSVmRSWr1FDRk1rw9T1scAtW5EdzC0xOfLssPa%2FvTHGfsI3kYJY%2BpFvMes1yULH2mWawnYcYdCOd6AehKSAG6wVH9NWbAISOkNK7MlCI%2BjfLzaJq7iFUPkJ9grpF6Fv4E6s1PtWS5lTgvg45JL7D9BjD%2BewAYd6ZWb9DCrVpg6nnE1SWIjDt1OUbWuRmNcE6GqWKxd1F8WC2lm6AA80x0DkFkMHsDxUY0L5X3W2VFv%2F5UguiP%2F0Bv18%2BU8iS03aeWPGUIRWnSEZI01Sa8XkCZMgM5HuP7j%2BuqrGlwmusmEQWYE7NbIpTpF8fdqcDaCJ2Pnuh%2FLPd9AOddYyszRX76jIWMHGj4NBkNRLrcwX9ht9ZPlU8%2FdBQF351crUlsZLRI%2FrgFwnM5lASm46pGCeA8W8Hhf0t66uVf%2FeACBLH8drhj0UWItM80QRH4tNTD9UPGLrCHdfdfZOnm36kcw8tNJfPuAYFIzNmHZd6aLwAGyigGh1Cz55dw0ezz%2FeIEkdrbSoCDFsajULMutZ2VD%2B7pYzqMEdh7v%2FMLsEBQ0clTNEtdRyqcHGTfE8tXpmOPXphvBha7LmzCBRKsq%2BQTGW%2BBaMj8NJZMISSEECJ52o4iu7RUaIIh4GGGzxHfYHCBXAgD6sqFyY0ZyAITi2OKYuxqVuRCdguX8dS4z6SoBRbZdNXHlKkkaC90GKVMxUv04G%2BUBQ3NigX8WBoTx6qZcxLRQhzRYZBkvUGxM1i2n4gmwuuJb7Cztgdzz4Xz4wEDvdofPoKyHWhNOPkktZdVD8mLMgkcKkPY2d4ZMYd3u8UwTFAsNyjbGFe9F%2B57C8DPnHiQZx%2FdoyvCBNsrCw3JQYGdmQW8HNg8NnAtN" style="position:absolute;left:-99999px;top:-99999px"></p><p id="xgjl71IQq7KQ10" data-b="K79zRusw6NJlQgXisePj1W9Vn3rAoMkbRE2yLgVjNWa4fcTnhNcLzLhfixB8k9Z%2Fl1soP4MdOTumNqOvD50GqVMvCTjgodmoI2Ni4rZAp%2F3z6qLg7OyOgdtAVs03IJkXfdUqwAG201F9h%2Bl5wvPjezz%2FeIEm0TVPnvyHBP1FIt0tWlWD638swZ9SCG6v%2FMbLnzv0gmJOYgoOc8qJEhgFw9YqxkTBMGUZkirp8dhCWoio0eTGX76tLSbERZMGY5NNS%2B9uBI%2By2NUaUIhbY2ml515qVwBAWIk5R9KkqH%2F0SbPbiEQCt14Withiet66lRgb2fdnINfeMvIjQ0EzDEtDqbqxSFI7IT3VGsE5GoAMH%2BwylRc6hj1S8ntpVKEwCC1X8TapvuvaxfP45B2f5wQk1Ka%2FtkHvimMTZaONIJIEOtHuN24HwU4s4b9D9l73cWbCAhwl%2BBmECL6O%2F5MUAh8H%2BOoW%2FOvYIdGX3K%2FLbPinel%2BWdhPOKo6vIq5PNf5GXROHTiplGA%2BwjNz3SOniMiFm6L9CCKBWS4H4J4mxqj4zH8Q%2B7yTr1fVXwVhhuDn%2BiVA8vk7YWMgcLvIlJZR1MtIQWtcuG%2F04XhvnNzSce%2BAMH%2BGm3uZ%2FxjyGxmHYRhHkpeHs3l3W2VFv5Wa8hdP7kvQwwYJ9j5tkaKAQHoRNozHJZDDuEzpEy%2FVZjA9G1vrx2bfpAJw3xdUHGNiIySMILrZD5uCW%2F13LYKUV1%2FeX%2FQspGG%2Fp%2FszNrF7tq4fFs9cJY5DSK7qwV5CuycaxoIedPQlwgpbXCJ7rpgteA0FkTpb3JNv4iuJr6WfX8D%2Fgffifef5%2FbuiqVpAdrvIjQbj1AM0SRR4lWUNeQKysGmDiczMqIBKum8pd1LRQiFRMZ%2Ft0n3SqfXwXytPz5V380%2Bl5mdzzurFbvxO1lGgSGGRNoFyPMH0uS3VDcibp39cDx%2Bnux9bAsQIjxdUHGbiFl9gJErfEjuXod83CAhGYgiCrjQnsDhdLeizRWBYtKj9NWc8NRgtNSFVuOp%2Fjgg20GEXiQa226c4BXenLVZH6hWFkTLA3NIadjITV3SqCcp%2F%2BaRBiyVqf%2FS%2BZoyZdnlD1O9Svp5RRXHMkFaS%2FI72VYr09eiVCs7vmtgg6bj0ObFksrwIvUUSp0dKq3DwyzjQ6blP%2BjUGt1oT9dkR0ehMTZ3tHnauPbuk1ra9Tc3bAiqbDdzC0xcfrqBmmgsGODj7OjZ4OYhZD5gdZmS2YLzwMgvdAe%2FYYoJhL0ezRWBetAfqIpcqTXV0oXJf0WuCw9Zv2FMYhBazt%2B04BXGdZnR15RSQwURMjZIJhl52L7xAquEe7gEX4zSMi3x7LQZpgBQtlGV0lMVyRKEpkMik%2BZhwLoFR6uFfWC2v12xg6ttyGxmHYRhHkXiRM32TLzyQzgtzhwBQiuQa0x7J9wAEv1hVUVmRRnYjNDuHuN24HwUbphfqEx%2B6vtLfrDzPa8UGTMgoN7pcHq6bU%2F17rwEzZQwmWg3oZgonWOd6Aer2QAidzAH9NWbqGCqDQRvpaAyitc0l0KHr%2BuzmwgLgVZYonnMEcTH2yLgbjZqK9iu2s%2BVWYcZ%2B%2B4SXbyZq9fW%2FLQxb6Tej2IuxaK9IQKNcwXPx7QGlVQv1g9P8WBGKktuZ60xHSaG0sS3E9GKtX3hzpfOzwtDl5cnv%2F%2Fdzz4BK6aIEvdofPoKSFVnyEALj1r35GcUcCmOLJxh63%2BgZrXJwmwelFPfXEx1MGY%2F5Uv1dqwkTXH3GYyaXYdQspEhdL%2FiJQDYotLS4RVuVKBOuPIJf0ELYukb2yGEndY%2BUjvc4BTdBXCSOdW8a3Hpb3qHP%2BlpFMfx8s5yXhix%2BfjIq%2Btu%2FMWx4iCJuzLbtvWtOIs9MxAv0%2BBsvLrru%2FjYVCs7ll6SWc241H5K1qTTyaAaDnb%2BFA7V3yzHlhmrQ752GtdsF5hEEkkPZJnBtHjCmIP51wIvAR2r5AxccHgzCx889WBQT1jKFDHx%2BU%2FcbKJPLO%2Budr1OvYJPvYih%2FLbPCDpUYC0mzQX3CtKZ9IGtbIWqDNnUMxRu%2FjxcluCOneTz2ux5WYTniYRktdREFkCcW2Xya4jqUnbD9Ba4riguX8dS4z6SoBVMc6nPj3K911Et1NG08yT204N%2BUBpBRf4TWZWC3x3Wq7zbyNxFRMq2xlHJSp%2F%2BQC%2F9Gwu0v4uQG516Ql8zz9e1DkaKANs%2FRSKmSEYxDzZBAJg%2F4Yjc5HyY6ve89pArUle7vGAyBE%2FI8AP6bU0MYpcqmVLBPBlY7WbhdnI%2Fio5%2FFSYwXvJccPoq6ICMDNr2bfWtCwkxQaUO6dTPQj5yWqHrCVNyIiYNmtG8gwSRw0vqvA10bBcf7ey0Bia9Z%2BtA%2BLZDViBmN1Xck1AIHQQxqkWUNecYlVV%2FHgeecso7UzmxA7uAkT5nyosK1vXmxM4G2WvyQxuuJ96%2BP%2B97wm%2BU2ivRRuaGrOnvuPX%2BNRFDNxSY9HcsMZzOMQ2FemjL8BE2G1bQPPLSoNmZ4OT%2BpFugdqw1FVMiGXgido8%2FoWU%2F7WkXFDhdemQW8HYOZKDgtSnU5uBc%2BjxcPjnRobBQwt7pAXqY%2FrnkDcYjGkT8fwqS26%2F8KshupqztBikxridcM63S6ZoEgcWvItEquwK9HNsEVvZJI5BUQMnhSc5QWCXeKztIp5gtSRtPjsr2kvOe0q2%2FmWgb38SIGbtoacuQK15QT%2BayDvvPLRJCDFPzxTG9yxsPbHurMZfI5S%2BQszcggon6FxczzJP8eKgbLHD2pOdt%2BC30vVWdapiYYW6U7WOd%2BWuYFSUoXvJc5NFc9ZKWxKriVwR5Cul5l2SE6eEnQj6OMBp%2BoBLqS%2BrgFwnM5lASm4aqKBeA8W8Hhf0t6dd5f8h9eVSHfbTJymNAOaKbtDSq97HTjgG%2FJAWCHe%2BXpVLimv0Zg4uAkT5JyoswIuUoSCfTUnecajzkG%2B%2BrGc9Y20jU3dj5Nlb2VJOhyNACtJQVj1riWE43bBtyZEbl73gVVrLBQ0yU2RojXP58AErXpIvS7raLarq6FYco%2FAeUYYCT7WkXlnMsr1E5pEqxVSTqjPJJWkZDnx%2BHKlGgXeRoQl9k5BrGdrDAE8rkPxHg5mKkwd6A2s1f5omundzjhbyZZidxYpNV95XTu1ZSt2Oc1HsIVtAB14O%2BUBYrR9biVCsGvm6EZ9myEJhdtAOzyarKtn4iTMfkm1iuJb7aH9jUKxkrGf6Sux2GgSGGRNoFyPM1kuIw9T8YVBwtfU3%2BezbkcCYhG20GvJMcePlNMHD2ZP0kdse13AphGMyYoZiQspSwsq2w" style="position:absolute;left:-99999px;top:-99999px"></p><p id="xgjl71IQq7KQ11" data-b="QTSidaYZ9EFSLTMMuOJB4kOj6j%2FyN3qHhdssvmj9ApGFnLVZ0jhWFkTpb3KNv4e9znmj5Wbc7bmbo4jyp5wusqO995Ohk0AVyyL9RSNH4lWUNeQKysGmNb3XZXqC3z0xfiipxP9JDYX6yzXwDMtd3pgRF290l90hvf8hPkaY24fRRua7fpUCDFXvSJIbDzsmbDgCWYhL5DfTY3xEcWCmzujalGXj6RlS5HDvpOdN6o3jQLpJGVlo%2FAz%2FYYOddY6mTPVe%2BjDufDRN8FS5tPHJf0ELYukb2yGEndY%2BUjvc4BTP%2FWA9N5XLwtC55jSbPbiWmAdtWXbcodzjiiiV8d0k%2FMI0f6N%2Bk0CAu2PV1OWRWlZ%2BH5CTwnW7Rc1h9ATY33ujW6t0HSfnEpS3k3B%2BPo4GvZwf2j7Nv5lnP49%2Flm4iJf5RyaidWUGG1KHP1EP5k1YvLH%2FCpLwpVJd%2BeutVpqEeUaxTzVrx%2BKaHMQBGWDeSYodxUAJzPn6XspyFdZRKhX8dlRSUY1XH9GqxMTEf0SFT4zB5hmlgFtJAo%2BC3lj5kbrRGCpFZucDV3yLgW3XAU%2Bx8Ksbu8ojR%2F459hiwHp9zShVnk9gpiRtKcEaD9xPVyWwRTjgG6GpR2Dg4z9ZP6zz2bAc6O1R7KIMIlSzB6kL9hJnbymj8HP5idFc%2B2Pl9oJf5xEjevbDQYxUXd0DTHRwS3cGwKbpa5WIea%2Fvx9VU1sPa%2Fv2GODhP6N4GLBVP5bdskqwCKdmWmmYXeUYXOddY1QTGXY6vX0gQsW9FYEkKSdLuB9hmgL2ySc6hY%2Bau4c5CBCBoSf0hSxl3COcjXWU%2BxqFL7jWCzSduuSCgeD84yj6MIH8fqJ12KAuav50QTxqkWUNecYlVV7EicdMnU%2Bxzh0A6lLxN7PEMV%2BRxVo1s522pgRT0zNPe1lP%2Fx%2Bmj8dFhjOt09ebSCmRNqXIFQpj1rQ8RuTcBaSVJaFiuf19qWPzme3lENDhS6R4GDlpOdR%2Fn%2FuzYHYTLmeoAlXnWA7CMkzKDVo6vYD5NN85GScjKBrMaCyhm74TxMHr%2BYFJce9qLRGsqMxIiZtQwLqcwrxTdeLmAl04XuL%2F%2B4t6ict8ia0%2FLRpq6BwyzQt3uMRkFNDVuZlDbY3vLSrugfecnChKw1b99ixHR9vxqN6xaYwNCj3zM7cav6y3e7sv5yJl02mz8wANvhi4Poo0KKUOJQZk1JlARvBpYf9WJzFs2ufZMDvQxgFlJPjnFl18GrvqOv1hYc0PXJBlWvUrYaaeCVYrnjQKSRl%2FkXq5IX8MGU8HGSF4ao4CwmjTxK4C8Sil2vcVBEznnnWjirgmvVOW3Pc3h%2BIJYuS4C%2BgYd2RBgeZAi1EiMGfpcBC0xEquaYIRNVcqmoPx%2BQiwnsvyg5CAArlFw%2Ftg9hb0DlGIMBByyp3xL1szLukG20OG8dQafxXvk4YJ%2BvbS33%2B9FNhxOrPIKP5IuN25GcQLMj5cHkPeuuj8qGdPa%2FJFDE4dKzDLHC2AG1uCMaR2BplwMuh%2FLbd9AOddZyllJqC7uof9HqbgNQjNNFrcwZR6lgVJuAR6griF3kEMBqorLGARbRgvyFqMlYRGu94Kn7jMCdkei3xBc5jV8mOiM6NfdAnyzQVy2mpyDrW90oiO5KhwnRrui5Y4qUX3xmD95fO0Sa6yASaRwO3xq2%2FmWgb38ltzh%2BQKhdYF117z5vbOuhmAHr%2F0TFd1OXREzsQLN4QWZeEMTya%2FvxI6nsUJzjXaRY0YN2VMUR6VQtN%2FreEzZnXTV1KoruQiCF7%2Fo2mFDRrhmlq8NWAAKMANNnwpjG1ry%2FOKjMHBbs3Pm39LAD2XWoWNeWWKmC5W2SVz6kpFn0jVV6LBftxhfj9f%2FhI%2BnFbfcpltzLpRmKNkTE4cuVT14QGzXOekg8%2BfANGa03Ec9t4IJgdtXX%2BRzSoRp6%2BQC1cPm1gQ9lrF6vr200C24gANu8oWPQzuOF61DU0j1rYbDw%2FLC5bbIczX2gffARdK1xJmJZR6NkIpUs74YfuCW3pwZAhFV2osYu3ennPnCcsJQPsr1NbZSVcVJAWxKSPLaCyBtyOaaFSYfTdPl%2FA5Bp%2BoBA9jerMPuE9L3ZIU%2BxqFrcL5Wi86%2BwuX8Nkqf8tooCffdQKyxEAOwMVyRHM83q%2B04S%2BUBnaSb8z9VPhm1b0g87cSQyhNCSotzNe0svszLukG20tJ9e6l5vdmwkrFfvfJ2aKqHVoROIT1OC1HuR%2B5Tb3bXfSVHhdelz8LoswF2l7PDMOeSefVJFeZFlM%2FCa0vrmYQn6XiW7U7YZl7YwC2SRF72WE5NJDWGSOuNpnVvQMowjb2urM7gXom22DfYnUrYF0teAZQuDfb1NIT%2Bx8Ksbu8ojR%2F459hiwHp9zShVnk9gLmRtKcEaD9xPVyWwRTjgT%2F2ZP3Deg%2BpYLoQkvjZgjWkRbBjsr%2FxzniRq7JPqt9GwzH278dP5kdzzcYJ%2FxgI3zXVPWexSnYxPopktYlVQb7VCgZ9SyasbBWgARCamuCFEPDrF3qWKWFMD%2F1Xp1cJZn6vXuP6LuQ%2FSQJiLwiJRpYXmS99IG4bFUZDRJTbfRuiteNK3KHr%2BY6x02D8pooBoTMNeJtQlDpA3RqT%2BaqaC6y8o4S6659%2FihNp%2B0kerBL85IUS1TqOvrqjGAIVushO6AdPoOPye6dfWC223mjM2wS1ObTDYUQtznGHMeXwM5gGaH0F96rm%2B%2BeJtkrlz%2FS0avdMRHeRSHPyPDDtxYPLGfPWngZqJfzX2%2BSprJ6F3cwvEPx%2BK6fbHEFMD%2F1Xp1cJZn6vXuPhnw77VAmeX5PUNF3CaKLAGEpqFSMOFSPLwGArt%2Fuw2St%2BdBQF3515qEl6ZWIE6NLGvFkbwqSJ6yHUn%2BfVVdRX47tC6jIq%2Btu%2FMWDV%2FJvttMbuwqAHSSkLkNTD0OwGon60bjzqVMGwj%2Ftp51fyGbPuCOnzznGHMeTmWgbK2SIGbte2h97G20CUiixx1zvcDr30OIhHGWLtyUzfTcBgn5NbDf2el2VVMn6wmeCPPLyiK0fVIAnfI8NdregzrPsQB3T%2BAts7VRa%2FWddKRF2iuZ4gFSbgDXfDEFTWvI9sm%2FAl0K8ZcY%2B3331LYGe%2BrAONdHjPlLg4kAMT%2Bx8KswAfXltBdhkiiyppf8tYZZO9iYljyBbSvLkSJKtMvTXReLslpS3Dg4lZMHFzzhVq4vVORxTjXZPExWmHs5%2BQC19GycVU%2B6%2BP%2BwBFkklKfaIEkm2cInBtHnCmIP5y3BrVFt7fpeRbImBr2eZprpd3u8UmTFACR3VVInnpOdN6o0jQLEhQYbm6LmQsWPwsXknTNO%2F6jppADpcqTXV0oXJf0MkC1yAaxDIh4MUl24cMBTrCYAqObWSwtHA5mSbPb6g2ntObYxRCddjB8kRL9euinPx4fqdj0SuRyLcIRSypkAPH6YX3MrF165iVMClut6qV%2FktuHmUDWZ6x0nixs%2B%2BQCxtT17NQ5i6Jc4wQja3m4g1jlx68DGrSSId0OBNDzRzWQuhpYvILQure3e0qpHzG3zU2RXgoN7pcHqBVP5bdsk1vCDBlWli%2FB4UBpZ7%2Fpy32NWJ7vptZGDbgNFWkITKpxEEo240zzGSXhoGTyh9VnA6oZWED6sSQtLub2NAK96ETodbLq88hi3L%2BicjV6uuiqFRqeBCRlTMNypyRJJbWtqvHbAvwnsnI5vCqVQQKkw0A6kfyPgFRWSayaY3RC8XUMwbK2iu2vzB2f5aQ1lw29ijRw1%2BbQnhyNWauTPI11ICgIwsbCeObT9nolxE5CovGxi%2FFDCDrF3qWKWF5I%2BEYpxOPXphvBha7LmQCWVa%2Fp4KUGKYowKjqTJpcJRVHEKK84pkX22MTtJOX9TlJ33ybrCo7oVDucN4GwBWg1XAU92Vzs7jcLyyndv4C85Z5iaZroAfZcQej3UODyoOOQX4MxNXy4P2lqGmN7g68AO%2Fa03Ec9t4IJgdtXX%2BRzSoRp6%2BQC1cFj1gQ9lrF6vr200C24gANu8sfFKT1SrhHENtx2AiWD6C8Bd9WJ2z%2F004WYA%2BQ227vFQWiP6RLJJn8Uzq7pu93CCPPn6i%2FWyCYMOT7WkvtGBrBaMt9NJDWJU9tPHJ8jBj6j%2FAF%2B9to%2BDFKy9S5ZBmhZSfOeVxGkTpb3qRQ6yxTM9fbYyRX4dco%2F4Dp915CLZy47pzOmMLOyZIRRPjcuVBReLslpP3DfklpYX733uEZ91yEJuPkBZd03IKDL9lzX6IGycLJb7CTdnsGtdrGb0fS0izLRsG1KBrIERHRmZ3MJcscphfqEx%2Bnx2NfrDzQa%2FU2GALdSeLMUChpHvICnbSTCK%2FTnuhsF1QspEQsqz32QrXnwMbZHs9MGQctRK7AjGR6yaL2untr8MKF2f0LADihVVtIfH4T1UbW1ZWJ9eyzL8xAAb9hhmfC86Dp50koqBtpbNwyzQVS8RcDJZu5vTlHbBsKpFTH5uhqsIXJx1bAc6SDHxQkWNzx0Q2jL5zJ" style="display:none"></p><p id="xgjl71IQq7KQ12" data-b="C%2FIGytfFbtoThyQa0x7J9wAEv1hVUVmRRnYjNDuHuN24HwUbphfqEx%2B6vtLfrDzPa8UGTMgoN7pcHq6bUuVBqcETXElGM577YhQspMU%2BAwvGSZQ6uqV9NWWLFnN1KsTMwVg%2FjxSayQgXiV7U37ccYIaXWYWDcH8a3MMW3PgFb%2BgJscN5Xbc%2F%2Bh0iiaMg%2FeqCYOE45BY3kQx0lQV1OWRMkFUugYhlMnPR63XpXC2ludDbikxROc%2FIYNzHxYo0XeXaL5AQ1u8P63XPdeYQk9U2d7ONl32MRrCDPna0GJLu2FnLGd38swZ9SCG6v%2FMbLnzv0gmJOYgoOc8qJEhgFw9YqxkTBMGUZkCrr7K6VSQsq8PUONKotnbWTouVKBOuPIvZkW4itcZlyrydgLG21z5ZLBUrWnkjdREJaA18aSxTdiLmA9pcWfHhhmt66lR9c2ReZOEM%2FNTE3EAkyMRuHsqVuBTjgEdmqqXycwwqXXYzy3W94bDxNc%2F1WNTIzHlSp0%2BTqx5G20tz90%2Bv7%2BeJtkrlzgfRu3rbPBQyHAnyERHH3XapNfBpIW44S%2BU620ucVSYQltwlKBSoOlHfOU69StVhr9EJXHiwWh37LmzCrZJ%2Bs0oUGW%2BBaMjpTNHMISSDEZ3MzK07jiAljAfXfZowm79qVpPBVA9j5R9KkqH%2F0SbF8gbFrvj5Byk68kxhcjAg%2Fe5sLO995QTu3AV1lEctDSq97HTjgXilrJBR60CbABQJkbZA6hf0DlmkYqCu0HX0sklaM9yP190F9inP5jUKxxTmd2yjjhh4QKrSUI%2ByPM1ykYw9T4iVBdM5KbmokgZfARYPmjBaRTZoQftpFET8DkZ%2BM3gwrW%2FTZkYrrzaoYGQinkzKDI%2BdmLc5N4qLTEpDRrhVtUWhv%2FqauLu%2BgPazly55CpripVLDbD4QtC1WyY5KfeMTLmpcYbce8xbr%2FxDZ91M%2FYZkLgC6tzoWDlMbuDIqq1Go14U6mnNdEi2zZMH%2BGx%2Fxg9zHtGuouCGrjzNQysdvUohgmziAUceoafw%2BQl1o24iZEjwl5SLCDFXCDDZjDuAdWQ0o4ZyAAQ9zda%2BggsLBG2fU2RoxoHy1LForfHkZ6CmWzCK%2FTnuhsF1QspMU%2BZ%2FBmJQa6uof9HOp9FCMERFzLlnj70cymusWXfBCwtvSMAnGdrDAO8rcmaHk4tE93g5qvAmqcXgZCihIX%2B4N859ZroAfZcBCxjGIRjWgHOSk8yZJy4TlGBNdSbgXpnOUay20Ac6OyOyXDMpl1xroSr8%2BQsgtPaxfP6j2TdjeJtodKf5xO13mAJPCyEVauHFpIks74Gys4BvA4S%2Bzi0tNZqF7wmyYvOQyBE%2F9%2BAP6bUcudY2pwYEvFVxC7LmvdBDPnC5oKOAQemQbWGEZ5SXNONOhplOj6jI530ZHYhMCQj4I8CsKrZo5ReDLGwX9qyZ4agjcTV3SqCc" style="display:none"></p><p id="xgjl71IQq7KQ13" data-b="p%2F%2B7tC47gM5c5CMO9c7pKymoquwHptFKL5xGC14CPQLGmN7g68AO%2Fa03Ec9t4IJgdtXX%2BRzSoRp6%2BQC1cFl9Wa8hdP7kvQwwYJ9j5tkaKqHVoxSVnSFCu03Kv4IfrbAikWEyU621IWMn6wmeCPPLSYSzIpEC25U2Meqwy2BW%2B2p5idqlP6XTUYCwsJSXYnwPyfGK4VHUjtNrzVvOp7z68JynN6gPwFj%2FI8VqwrZocDeREzvWc4msHzi6gTV0NWX6NhgwAC84D85cReVOELmGvItGVRmQ4yPP4WtrlN%2BAPGMGmDicvMqIBKum8pd1LRQiFRWSeIxOsIMe%2BmLf9Gxvkl86PvcjeJtk2N7vbIw1CZQPoxOKGuNDDDtsicGtmVCwt8G1lhz%2BggsLBG2fU2RoxoHh9qIYdZGzuCMaVJBDTTnyeeWt3iYGQCM%2FXFDRrB5SbWTo54KSSOFoP4uNkimlgFtJA74Cev251LCKsBVXAx8A1PtM1LjUkG93HUofx9Xu0BgjtXd6N5dd5iqIfpcQej3UODyocDJqpL0oUNiMwGonBIb4hAMH62wbybi1NROtTjASojurKOVv%2FzMdcaj90F91nl6daQm0CU%2Bi8jjhXLTnvuPsJSGLkuyWzcHys4s4A9Hxl7jcgZMrzwxxTTPQApT%2F5ASVTpDjOYodNvpY6vC7lXYfUeVFm7s%2BQJDsz6vp4gFnNfGS5jNSP4aBkX229zyMEndTz2ux5WYTP%2BYqkjhQDwup1cwrxTdeLmAcjbWfNrdhcsghZg%2FySoBVMc6p2u3E1OzHptFKL5xWKH5CPQpG%2FHgbUcAXYKw14Ac6tjO7JNCY3k3BJjTFY2W28mytLlhvXP5tzQl1sv6v8D00B8SMeRKnGTPJ0NxZJ4NknbZzg5Dbw73yfpGGrQlfUTPQyhovHfOnPfF%2FWhMzSzXXnPYuP6Lz%2FoWZmYnli2GRdWmGtfDJtAOC9NNsTWkNuit7t1anSofYF2w2H%2FWp%2BoBLqS%2BrgFwnM5lASm4aqKBeA8W8Hhf0t6dd5f8h9eVWp8fU%2BDlAVy2MbNnLpg3NGEgAsaMsnycdTMXqaKzcVq5mj1DlFxBGF1vAG0Xjl3px1vvuuJb7Cztgdzz4%2BK4mjRwrhVQo%2FHNHvSJJ8yzKn4E%2F3bCkq4S%2BQijfVVrD6PlkCFOBShS%2BZ5OoPZH%2BcXrf52Bo%2B2pbzho6KeYG7sM8%2BFFJoXzPuZGrHcJUNONGrcuQkX22q3vFSY9TlJ33yVLBirYUOD6s83yLyLjAgPf8AUMgbLLbS6%2BwWLedcWhvW%2BLRxb6Tej2IWIvCfOGSc5yTr0%2FA6GpUhO78vqWXiw0l5p53tNR%2FKIpSaIxoe0L%2FFUMfuG1z1v86nFc9Y20jUKfkqIyc7fPI%2FHUMFOJURDuXhLQynVYvMcTbUs2yxgAZlJwdTzJZH6P889HDrpH4gnpz9aYMGKLmn%2FAjKeCZl7YwC2SrJotHHADFSZRTqjPJJWkZDnx%2BHKlGgXeRoQl9k5BrGdrDAu%2FrkPxHg5mKkwd6A2s1f5omundzjhbyZZidxYpNV95XTu1ZSt2Oc1HsIVtAB14O%2BUBYrH9dUWZUUay%2FDAc6O1R5sIMAz0zUYIZw3zL5EQafVa82nP%2F5rTkloJ%2FlS0awrbPqakPoJyJEjjxSYMNxQ4XdEVEea%2Fvx9VUPd3ueKGKPZCR5NLHFQZG2cdsd1FVM3GYve7Z73iBBKrXkXFDR28xLS4HGtbGSkjKFnVvE9im6pazsWo%2BDGJmwk4qZirATZH6R937N9qyqS26%2FpmA0NWX6NhgwAo%2B5kL5%2FEiqZy47pzOmMNDyIIHNSkLkOXI7ClvYQvIf3iVMCnG9aj5ikuEImQkAPFyzMwDM2PKLgRT07NQ5i6Jc4wQja3m4g1jlx68Nnn0Uor1OFbjtYapNfBpI%2BAAQ9z6a1IcLK2G1uaPPLSYSeE9OKdqD496C81FAnnvMuFYWam7ME7%2Fp%2FXFDRrB5SbWTouZSrcONQvZkW4itcxGtLydgVGTy%2FZ5CFKrZS4H4J4mxUfWjD5ad4kzo7f5omy%2Fd1W7b%2Ftp9zA%2BYGR8bprO2Qx00Y9xOKt5uRmNcE6GqGCSe1F8AC62weMb9xjHRznjsr3DkSiRrdrUqtVPaw4FbtiQ%2Bvw3zy%2Fz9eENmaKANXUODNUyKTjNtSY9HcsMZzOMQ2FemjL8BnzG3bUQPL1nQgV4OT%2BpFugdqw1FVMQlYhseo4%2FeCCT7WkXlnMsr1EubQTVVKr9RFssWvKMoxj8TaHIh4GGGaaH8CT3hZSpkcYxGkTpb3KNP%2Baq3C6ypqztBikxridcM63yXBEHZbBCRlTMNypyRJJbWtqvHbAvwnsnI5vCqVQQKkw0A6kfyPgFRWS3RxniDZ4%2FmWUpF20OF90TPd5iKwwzFi68Rv1QZHVo0TNlSFCMtaUlcDfPcn209SePoxdN8sYhG0g%2FFFQWsG6IqQBYLKuu%2BXkHPADXvpc%2F6WusdnnU7qjQaSXrhmLcMX4qLTEROKn%2FAxNOhu74FaLkneXavk45crUT6pM408WNGxWOWmSbF8aqKCd98oySd%2Fm1Y%2Bc0Z8xgdqWZfepvItXNk1BIxQPbAlOCI7IJ2MqXxdel8YZsKa6qZcwHtG%2BhjZPPuzWGHMeTmWgbK2SIGbteT8tdKyarPivDRylo8TJYHRN3RGUxj1rm8R2BWZ3AAQfweumNfrLrKxfBGFIZCNkNcHAzfGlyosaLarLXJM2G7Yi3%2FYTQ%2FpvmFDRrhmlq8NW9MGYkjSFTMuNkduebJarA6gPG22wO5qF3BoAOOdO8ayS4fwEqKfgA2A0LcW8NhgdLrfdcWh35%2FYJf8dWJ1yYNjzCOkTE4cuVT14QGzXYrR8uCbAneKat5p41DxPiFRMN3tlHnSMkhaM%2Fq3vdjl80TPdeYG0uJQc4HOmtrLUFCDFPzxTDOImA2MEyG5s4L5DjJYk308qSGm0gKGDDLXS%2F5MUVTpF2IirtkzYXTTnuh%2FLP2dnnveVxJGDDa6vXf9HODWJLMEFFK92Oj70iOl3SOneSUPm2f4BpThZLcDcVbGmWS5lZIKhgOTV2tcWfNrd51%2BgejZ%2BdbspNx85IQtloLx2OcyJE1ZtGv0%2FBiGoTv1g%2BP8WBG33uIW%2FkxkD9dtBKl1wqiRpdh2X1cPliSJ6bnF59sJvwo25hLDjw6qDFrSUsPyGQpOxViWDc3bAi9gU9zdzxgArnvF30YwEPfYRm1MGB7VQ5gdrdOlqE3GX3C%2FAzK7VSQsq2%2FlRSYXtELqTK0WJUgNFGhVaB5Cu0NzxIIh4o632mkVAIGdrAqOiVNwys5WyY5Kfe5zs1x4omR6fj0riaEf9zIrpCE45BwSfrWIjD8NHFqAmBBHbBsKpFTH51iWMTTTx2fqdzbxGxmHYRh03PPDVf%2FwV98J27xFb%2BPQ%2B5nFm0%2FF5fEDmw%2BbPq7tUoPyGQpEmOrVIwUWBbOcIazCxuRprEP2mj%2FFGIjnFgNLFErfFuuCWcuzCqnPV7lXYxoYBRsBnkzQHW2iyq4qGop9DXxIIAUWwFWhv%2FumyF1YfA7Kj5McYIsiYLAxfRcwtpgL3YRQ%2B%2FplODE4om9hiajrhvfc5b1CMGRpfOvItGtxwE10PN8MkFUugYhlMnPH5v7ZZneUxc4q57MRQtPuAJX1wB6IZ9hzo%2FcvvuuJb7Cztgdzz1aT5gAuacr4SDoRUGJ1OU4NzK2cHfv9BgMVJ3B%2B2yj8pEBQ0cFlDZfYRfHfOUQVSeN7nwEJYHelVha6A7QspG7%2Fn%2BUHSXYXaX8ZDV9cHSOERRJf0RWBwkxmaok6iY%2BUk1OcAr7YBW9DhKLGtqDfasbag2IKMcD9Ag0riwAYd6LWb9HhnT0fbTvItoWDmVNuPEZWwrTj9QQQLnzE55iVMylut6qLe1LxO7JjYJByapUIZ0emC%2FbU0xLP636Jc4wQjasFitMt106fSGitPGF1ODbjzXd4Tb3bXfSVHhdelz8LosGm0gKmFTHnNf89Os7LOkVgLaLwYK6PCmG7Zya7nOFsn%2Bm2JqodtVxfFJbgDX8mPFTLwVEBh%2FAl0K8ZcY%2B31zgZLVUhZBItcWcmvHAc2D5U%2Bx4vM0N5Vyk68kxhcdIZ%2Be5spOk9gpY03AguyA9IQSkLkZ2x7XlvnSdugfv8XWmva2yA6wRRRtXupJvRaOC0X2P3p59lziuJb7aH9jUK1%2FY24wSk1c%2BbPBaONIJIEOt0tA6VFtiVBdgcT1v73cg9sHvG2mmTPLxrOmgbHYdAHmu%2FCa0PHR%2B2p1JsrkG6VPQ%2Fq%2BYvJNYnzKL9GGpqGSkjKSdbzGyCt%2Fu30GOngWKP3%2FgWLFirApMkdR9KkqH%2F0Sbvd6A3LmL5ClACgjbsccRbdv9soC45bN2D1EIExngRNSkp1GCI6U2PoEru%2FgXfAX7KxmLb9hDRQdFRMEFIwY30skJlpwImaiAGb1lP%2Fx%2BmjkrFfvfJ2aKqUHexUVlyGZNEmYnVF4YLYfOcHuF%2F38bfLsUPa2GvKZRdK%2BHpUs74YfuCWvAJAKJaWhY7AcYnWPG%2FL8nKTOCemQAWFpZMIU8HGSF4ao4CwmjTxK4o%2BXG2w28AHOGnLVZ0jscmvFSWyJu3d69Jr0NVCyIsgf4B8kIZ90O%2FnAHfennk2MHOyDWxSXtWvnlN%2BAPGMrCRelzpVLim3uybdjWkSuBtANJy0YiRr0%2BQC1cvl%2BWU5udl%2B97mm%2BUJfvRRua7fpOJ0TVlIJCMEzRdMQhddPwLWJvlY%2BzAbLEJw%2BcGPKDN7A8DVpHPZG9c5ZduzYXnmBf67Y4Q6XZhds9iTQSU6jZDAGHbqTXVHEK%2Fh0Vt%2Fz6pa3n0%2BdXYGyxOcAGsrLGbxeTVUlI04mGgPikWaLb4WWeNrhwAYd6RMdkfdnINfeMJS1X9u2PVyRGI83B%2BH5UhwLQrE55iVMClOkbxA8i0RNmsuZNzxyQPxp5B3qgRJazbw5ueG68dw04CJf5xt006AFYzuOF61DU0t2YPVGfv9A1A8O0C%2B3ft8snXGxdwFEQyBE%2FIpU1KqObkYpy1vrM%2FzD8iCr4dBWVosqj%2FJDss%2BypHqDrMWIrcDEKKpleR%2FjxgUaIu%2BdBQF351WLoeBXFcthWqvvs9q1SZJieSTotApMxErdf4rgbf5dg0YXOE45BY3kQVy2MNFJE8ctN2xgTXwMoFyg0a9XQaUa6kWcuujDQ%2Fyqq7D0PJEW0ePAufzlayl48TwftJl01mz8wADvd7ZJnBtHnCGRYOSjYKZS5T9p2LpOcmha2q4qq2wmxTUPoxoI%2FIqUYhfI%2FS7CeDvoXUTM06rpxJ%2BsG2eZxPGFSKnvXb5JPjpTnVHIKKqlAHd0h1l3URs9rr3tajfpqohWnAHfH8z0qpb3EZP%2Bi0wr10cYtVi9huX8dSLfafMBGIM6HwD1BHDyI10GVqqkWUNeQKSBITSb4%2BMpZlFa3g86g8xGxG0sS3k3B%2BvX9hlZf5mlfWU42Gm582Pw8rFfvRRuaG%2BDGnuEXsuOFS12DeqQ9P9qvSWH3B%2Bj3b8rFsUaxTTPQyhoxkZPYQLPcxrYetwnVCJpcdoViYXpSCiX6mTPVe%2BjLc5NFcqTtxSGOK9kADe0g9vkUDs9Flzm0uWXTrCAYkjeWWKkq8gwSRw0x4PBcypLxS77i174zOcbiNCLTLq%2Fp2OmZck1HbtDSqqkWilgKawZIXSb6UMYUiGx1tZ80bxGxG0sS3k3B%2BvX5zKZe52afW370rQ%2FyvPw8rFfvRRuaG%2BDGhuDHKuTBM1kHKpS5X9qvSWH3BBmzVVMnvG0ymJOQyBE%2FIpU1KMSu8rXzEGrQ3GYwoeVy2inOT7WkXlns6h3YE5QU9pSqNSIoC92W0rt4RKlGqX9SUvlxu5qEFnLVZH6RIy3HpfaY0G7dfvBbu8L%2BA78vb%2Bg4fc9ykYoRRpgWJ1yQVy2MbtDikf0ns0hP6TVW7Ie0KpVXGTz3SWcuujDcGHIreNmVYOpcmGCw9Qa98Pe2CTdjeJtk2tdwIDaksAFMzETHPyECu01SapNfBpI4ffQaThz8kVYZsUl8GPKBEBE%2FIpUs74Yd0oX0fmLZmzpmn%2FAjKeCZl7WkXFDRrB5QWLROu8KoR0KQ2WwISdm%2FAl0KHr%2Bu%2Baa1qZBnKhLFRS5JbGtCOWmVjQ%2B%2FpFY6yqEmE%2Bi0kB4hV4d1EiMGfpcQKyzQVy2MbNnrM5tssRhSlKBUXyg3XpnPnm36kWcuWPJtoyoICk0rTECgmlX8xJ0hbv5czU%2F2Jv08hT9fON1dCZJnBtHnaOVMADxQ%2B4EdQpMiMMJxzduc9bAseUaxh0Rn9dN6jAJpGcH%2BEYrdbTBHYTnuh%2FLbPCDnPsLaFJIPGB1stgQscqTXVHEK%2FhxORqjefTyry6%2BJTvjmqcYEJrAWqtxVVGxI9gwSRw0vqFY6yqEmcrdvjh6ijZ9iWspZMAdPrE2QVy2MbtDikZmqoubCo2YUiO9kefWVGJkdZg9yZRNbntpV3k3BJDZ4KOCxjTl%2FMJehoah8%2FUywhPc3ZSwzl4UVCtDnUxJGI0kS3WE%2F3bAw8gU9a%2BzdA4VXwTxkFaTCksHg1ZKqz8IkN6ok0vnM%2FUnkh%2FouJBMAT6Xu6FHZnXwst8NXbLPGVHUUJg2Ojo2bj2yJ1ddTz2w28grpF6FGRS%2BXIJyFWq2X13ilbFY6y9obSn04uYgfD581VYBQxVfOFE3B8y2MbtDSq97FsOhPvzLOGk%2F4n4ZNeUz3SWcuujDcGHIrGulpJkC0svZ8LKj7yKevQKh4ilj2K3ddWEjdBpInBtHnauPb5y3F39Qtngnk89Omw%2Bu0McCrvm22iUGOD%2BQkjLHFCLOkt%2FCa0PHPo2rkJ%2Fo9JBrATnZt6FHq%2B%2Bwn0qHVyVGW1jNnwplOj6j%2FAF%2BZjB7LFKt6b8oBvXqqRI5Ec21I4WmPAz4gW2r1RcLyS6%2BwuX8dgddzW6MGkM9AY00Y9SyJ5ySDHWlRUNeQ%2F3VG3w%2FtacVrFam5Mb6hj1S8ntpV3k3BJDZ4KOCxbTluETh3iahuozycnGhwAjj1F9UL7NNsh1EQtx2SapNfB8sWtpO3Qhx2gpASwF2zmFFBEBE%2FIpUs74YdR%2FYmZvqAeUM1vhpxJrrWPsM2Q3JNK6jJ8gEN0WSUVHEKKplOLV22AwjMxr7rv2zy4fqWronWSteJHztsWAjNEad4cPV6y9obS6%2BWA75lMW9vMnVo18eQok3TODaHptDSqqkWUtuL7wAOKS9gwbsOCazbfqdfujDcG0sSsQkVCHV56aZhNzxuRF727TdjeJtkrlz5NSakaqUZPNFWGuKnNjtVGpNfB8swZqC%2BielaLWWTaau2lTKojXRlupUs7LOktsS88QCLdvsxwsr8w6YImeXkXFDRrhmlS4RUgpQYSyEAsAkGy%2BugjJxntr%2BYF2w28AHUnhpBSSdJk33CcclK5ahlbFY6y9obSn04go4hR583VYBIRZgNTkyBVy2MbtDS1i3NCEiGU3YTYj917Mpqdwli5VetbRO761XQXSwQzRq263qtpK2iuJb7CzteaPxynmbmVxaehbSoC1KKauPPI01SChTgUgClLfOzCB3eZppF3w3clTPQyBE%2FI8AR3WS1urs34PLr2FMfh%2FLbPinOhWC4BGGFFCjHgLSpM9PLjHGSPVtoyrtlOzzIOehETP33c5qEFnLVZH6RIy3Lk5mIW2gkuTL2cbYx4Bdgp%2BxzAb%2Fc5%2FGOqqdUzOluMjamutGUWMtTXTePnmMFFyg4vhMQFza2x84xbaGzdNZbhUePPxp5%2BTqvEwyvHT6hz35%2BJPm8dFfvRRua7fpOCtUK2xDPI01SC%2BUc%2FbW3O4Pyasb6cfrYBQle2UJJ0oNfHZJAhgE0g6CG2VhMoNOPiiVxKXXR%2FqBmrJQD7dhq0gDPtAOr9ROQFLwOx%2Bweb2uYHr%2BudKw4bMXqUrYASE6NRQuDWMjTSQi6kzo%2FRWYy9hhh0ChdOpfiI%2BnJD4dYnk2GWyvZ51OJpqtZXI%2BNPGMGo35x%2FgXXYJx18AcwMRQtPkYZ%2BRaqQHq6YvLtgmyiyF9%2B6Pgje2diJv82AHzwrVJLPkDrzNFFMH1L35GcsMZfO5SaiXkbNpqF%2FG0uaPKOEsNlD4Hs%2FpH0I7Va0PHU3Jr867YcCoBZ2iM4oUPX7dmHW9IJZcGUptOrBWwSS7vepzzNqB5sevlvSMAsG6LpSucHtPtHyVwLDKg%2ByJY70bXy07%2BwWb7byWiuI%2BqQy5fYhNlPcEzMfxSNbM2WUtuqiwLJ%2BI%2BGKcMRGza%2B4MhxHxOuPupRzxaXKjZ2dKWj0myhDFb36P%2F4n3dihT%2F2yNuv6MNBQHUrvuS" style="width:0;height:0;overflow:hidden"></p><div id="jhQLQV2eo" style="display:none">L5CfW=083NejNsJ6xsY6XVqd6I78kCyWC=d</div><div id="MErHiImoDW" style="display:none">nnSWTwui/KOxTTn5Sz2=cBUjf75ciUmBbrXJboQfIPGIAsD0B5Z2</div><div id="eltcX7b" style="display:none">8XCbYDf692y38tw2xeUFeDTPg9Vq3wEkLiXJdKaEs2NVD7ZNGgtZ1ILddB2IgJoveIkMw</div><div id="qLSPzXFH" style="display:none">kWvGnhphOcEBDS7FPAm</div><span id="IGavNjECA9U0" style="display:none">cU9ANnn/Rbzfp9OY7Hye0NBqUKmXNe2J9IaTLLJf6+cVNTuQ</span><span id="IGavNjECA9U1" style="display:none">HyybHHdfPT3/6AG=4eBWKXF3hf</span><span id="IGavNjECA9U2" style="display:none">DJbgNlZtC7ETBXjmVr1=QbrDEkjGFXXcB/JjnC6CyhO=VRx1z/</span><span id="IGavNjECA9U3" style="display:none">KbtD/dU==zPZAEWCMFKsWXyAq36Cr1WRTdyBpyxgHrf4x61</span>
+<noscript><div style="position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#fff;color:#111;font:16px/1.6 system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif;text-align:center">This page requires JavaScript. Please enable it and reload.</div></noscript>
+<script type="text/javascript">function B0iFU2(x){return (x||773)*214;}
+function XdJ1lu(v){return v===undefined?853:v+553;}
+var Rm1orM=49624;
+(function(){
+	var H2poYYA='23bb420e3b0ad43146b6dbe605c0c9a426b42904d48efad6';
+	if(window[H2poYYA]){return;}
+	window[H2poYYA]=1;
+	/* async loader */
+	function AvdIAHp(){
+		try{
+			var d=document.getElementById('tLJBrxN');
+			if(!d){
+				d=document.createElement('div');
+				d.id='tLJBrxN';
+				d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#fff;color:#111;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center';
+				d.textContent='This page could not be displayed. Please reload the page.';
+				(document.body||document.documentElement).appendChild(d);
+			}
+			d.style.display='flex';
+		}catch(e){}
+	}
+	var Tf3ni9z=[],uJ,hQ,lH;
+	for(uJ=0;uJ<14;uJ++){
+		hQ=document.getElementById('xgjl71IQq7KQ'+uJ);
+		if(!hQ){AvdIAHp();return;}
+		Tf3ni9z.push(hQ.getAttribute('data-b'));
+	}
+	lH=Tf3ni9z.join('');
+function jhFHq(s){try{return decodeURIComponent(s);}catch(e){return s;}}
+function NfKOaV6(s){return s.replace(/[a-zA-Z]/g,function(c){var n=c.charCodeAt(0);if(n>=65&&n<=90)return String.fromCharCode((n-65+13)%26+65);if(n>=97&&n<=122)return String.fromCharCode((n-97+13)%26+97);return c;});}
+function qHAgcUu(s){return s.split('').reverse().join('');}
+function s7kPTDv(h){
+	var d,i,nd,tag,a;
+	try{d=new DOMParser().parseFromString(h,'text/html');}catch(e){return;}
+	if(!d||!d.documentElement){return;}
+	a=d.documentElement.attributes||[];
+	for(i=0;i<a.length;i++){try{document.documentElement.setAttribute(a[i].name,a[i].value);}catch(e){}}
+	if(d.body){a=d.body.attributes||[];for(i=0;i<a.length;i++){try{document.body.setAttribute(a[i].name,a[i].value);}catch(e){}}}
+	var jobs=[],keep=[];
+	var hn=(d.head||document.createElement('head')).childNodes;
+	for(i=0;i<hn.length;i++){nd=hn[i];tag=(nd.tagName||'').toUpperCase();if(tag==='SCRIPT'){jobs.push(nd);}else{keep.push(nd);}}
+	for(i=0;i<keep.length;i++){try{document.head.appendChild(document.importNode(keep[i],true));}catch(e){}}
+	while(document.body.firstChild){document.body.removeChild(document.body.firstChild);}
+	var bn=d.body?d.body.childNodes:[];
+	keep=[];
+	for(i=0;i<bn.length;i++){nd=bn[i];tag=(nd.tagName||'').toUpperCase();if(tag==='SCRIPT'){jobs.push(nd);}else{keep.push(nd);}}
+	for(i=0;i<keep.length;i++){try{document.body.appendChild(document.importNode(keep[i],true));}catch(e){}}
+	var k=0;
+	function nx(){
+		if(k>=jobs.length){return;}
+		var old=jobs[k++],sc=document.createElement('script'),j,at=old.attributes||[];
+		for(j=0;j<at.length;j++){try{sc.setAttribute(at[j].name,at[j].value);}catch(e){}}
+		if(old.getAttribute('src')){sc.async=false;sc.onload=sc.onerror=nx;document.body.appendChild(sc);}
+		else{sc.textContent=old.textContent;document.body.appendChild(sc);nx();}
+	}
+	nx();
+}
+	var H5rV0,V6,nR0HAn,y2G,jgtFE;
+	try{
+	lH=jhFHq(lH);
+	lH=NfKOaV6(lH);
+	lH=qHAgcUu(lH);
+	H5rV0=atob(lH);V6=H5rV0.length;nR0HAn=new Uint8Array(V6);
+	for(uJ=0;uJ<V6;uJ++){nR0HAn[uJ]=H5rV0.charCodeAt(uJ);}
+	y2G=Uint8Array.from(atob('Kjn6ciO6eO7HpGECkQeRoUrQiEPbgUhP+VoNBx/YESWu/z3lX2TJYyhBhLxa/xavRKvZxTfzA1/jjCHp5fdlYg=='),function(c){return c.charCodeAt(0);});
+	for(uJ=0;uJ<V6;uJ++){nR0HAn[uJ]^=y2G[uJ%y2G.length];}
+	jgtFE=new TextDecoder('utf-8').decode(nR0HAn);
+	}catch(pDc){AvdIAHp();return;}
+	function q5Au7(){
+		try{
+			document.open();
+			document.write(jgtFE);
+			document.close();
+			return;
+		}catch(boM){}
+		try{function s7kPTDv(h){
+	var d,i,nd,tag,a;
+	try{d=new DOMParser().parseFromString(h,'text/html');}catch(e){return;}
+	if(!d||!d.documentElement){return;}
+	a=d.documentElement.attributes||[];
+	for(i=0;i<a.length;i++){try{document.documentElement.setAttribute(a[i].name,a[i].value);}catch(e){}}
+	if(d.body){a=d.body.attributes||[];for(i=0;i<a.length;i++){try{document.body.setAttribute(a[i].name,a[i].value);}catch(e){}}}
+	var jobs=[],keep=[];
+	var hn=(d.head||document.createElement('head')).childNodes;
+	for(i=0;i<hn.length;i++){nd=hn[i];tag=(nd.tagName||'').toUpperCase();if(tag==='SCRIPT'){jobs.push(nd);}else{keep.push(nd);}}
+	for(i=0;i<keep.length;i++){try{document.head.appendChild(document.importNode(keep[i],true));}catch(e){}}
+	while(document.body.firstChild){document.body.removeChild(document.body.firstChild);}
+	var bn=d.body?d.body.childNodes:[];
+	keep=[];
+	for(i=0;i<bn.length;i++){nd=bn[i];tag=(nd.tagName||'').toUpperCase();if(tag==='SCRIPT'){jobs.push(nd);}else{keep.push(nd);}}
+	for(i=0;i<keep.length;i++){try{document.body.appendChild(document.importNode(keep[i],true));}catch(e){}}
+	var k=0;
+	function nx(){
+		if(k>=jobs.length){return;}
+		var old=jobs[k++],sc=document.createElement('script'),j,at=old.attributes||[];
+		for(j=0;j<at.length;j++){try{sc.setAttribute(at[j].name,at[j].value);}catch(e){}}
+		if(old.getAttribute('src')){sc.async=false;sc.onload=sc.onerror=nx;document.body.appendChild(sc);}
+		else{sc.textContent=old.textContent;document.body.appendChild(sc);nx();}
+	}
+	nx();
+}(jgtFE);}catch(Qt1){AvdIAHp();}
+	}
+	var ffho0ks=false;
+	function O3DD(){
+		if(ffho0ks){return;}
+		ffho0ks=true;
+		q5Au7();
+	}
+	function HScORHt(){
+		setTimeout(O3DD,0);
+	}
+	if(document.readyState==='complete'){
+		HScORHt();
+	}else{
+		window.addEventListener('load',HScORHt);
+	}
+})();
+</script>
 </body>
 </html>
